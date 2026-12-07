@@ -111,13 +111,14 @@
   <!-- TOPBJÆLKE: SLØKKILIÐIÐ – BRANDPOSTAR Í FØROYUM -->
   <header class="bg-[#0f172a] text-white sticky top-0 z-50 shadow-xl border-b-2 border-[#dc2626]">
     <div class="max-w-2xl mx-auto px-3 py-2.5 flex items-center justify-between gap-2">
-      <!-- Venstre: Hamburger-knap + Rødt beredskabs-skjoldlogo + Titel & Kommuna -->
+      <!-- Venstre: PIN-beskyttet Hamburger-knap + Rødt beredskabs-skjoldlogo + Titel & Kommuna -->
       <div class="flex items-center gap-2.5 min-w-0">
-        <button id="btnOpenDrawer" onclick="openSideDrawer()" aria-label="Lat valmynd upp" title="Valmynd (29 kommunur)"
-          class="w-10 h-10 rounded-xl bg-[#1e293b] hover:bg-slate-700 active:scale-95 transition flex items-center justify-center shrink-0 border border-slate-600/80 text-white shadow-xs">
+        <button id="btnOpenDrawer" onclick="requestPinAndOpenDrawer()" aria-label="Lat valmynd upp (PIN)" title="Valmynd (PIN kravd)"
+          class="w-10 h-10 rounded-xl bg-[#1e293b] hover:bg-slate-700 active:scale-95 transition flex items-center justify-center shrink-0 border border-slate-600/80 text-white shadow-xs relative">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
           </svg>
+          <span id="drawerLockBadge" class="absolute -bottom-1 -right-1 text-[9px] bg-slate-950 border border-slate-600 rounded px-0.5 leading-tight">🔒</span>
         </button>
 
         <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#dc2626] to-[#991b1b] flex items-center justify-center shrink-0 shadow-md border border-red-400/40 relative">
@@ -135,7 +136,7 @@
             SLØKKILIÐIÐ – BRANDPOSTAR Í FØROYUM
           </h1>
           <div class="flex items-center gap-1.5 mt-0.5">
-            <button onclick="openSideDrawer()" id="headerKommunaBadge"
+            <button onclick="requestPinAndOpenDrawer()" id="headerKommunaBadge"
               class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-950/90 hover:bg-red-900 text-red-200 border border-red-700/60 text-[11px] font-bold truncate">
               <span id="headerKommunaText">Sørvágs Kommuna</span>
               <span class="text-[9px] text-red-300">▾</span>
@@ -150,7 +151,7 @@
 
       <!-- Højre: Status-badge med GPS og Live / Lokal prik -->
       <div class="flex items-center gap-1.5 shrink-0">
-        <button onclick="openCloudModal()" title="GPS &amp; Live-sync støða"
+        <button onclick="requirePin(() => openCloudModal())" title="GPS &amp; Live-sync støða"
           class="h-9 px-2.5 rounded-xl bg-[#1e293b] hover:bg-slate-700 active:scale-95 transition flex items-center gap-2 border border-slate-600/80 text-xs font-bold">
           <span class="flex items-center gap-1" title="GPS-støða">
             <span id="gpsHeaderDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
@@ -173,7 +174,7 @@
         </span>
         <div class="flex items-center gap-1.5 shrink-0">
           <span id="headerGpsCoord" class="font-mono-tabular text-[10px] text-amber-300 bg-slate-950/90 border border-slate-700 px-2 py-0.5 rounded max-w-[155px] truncate">
-            62.0705°N 07.3085°W
+            62.0695°N 07.3085°W
           </span>
           <span id="hydrantCountBadge" class="font-mono-tabular bg-slate-900 text-slate-200 border border-slate-700 font-bold px-2 py-0.5 rounded text-[10px]">
             43 postar
@@ -183,7 +184,43 @@
     </div>
   </header>
 
-  <!-- SLIDE-OUT HAMBURGER MENU (☰) MED ALLE 29 FÆRØSKE KOMMUNER -->
+  <!-- MODAL: PIN-LÅS TIL MENU, BRANDPOST-REDIGERING & GYDER/STIER -->
+  <div id="pinGateModal" class="hidden fixed inset-0 z-[900] bg-slate-950/90 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-[#0f172a] border-2 border-amber-500/80 rounded-2xl w-full max-w-xs shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-[#090e1a] border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-base">🔐</span>
+          <h3 class="font-black text-xs uppercase tracking-wider text-amber-400">PIN-kota kravd</h3>
+        </div>
+        <button type="button" onclick="closePinModal()" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">✕</button>
+      </div>
+      <form onsubmit="submitPinGate(event)" class="p-4 space-y-3">
+        <p class="text-xs text-slate-300 leading-relaxed">
+          Skriva PIN-kotuna fyri at lata valmyndina upp, broyta brandpostar ella stýra gøtum og rásum.
+        </p>
+        <div>
+          <input type="password" id="pinGateInput" inputmode="numeric" maxlength="10" autocomplete="off"
+            placeholder="••••"
+            class="w-full h-12 px-3 rounded-xl bg-slate-950 border border-slate-600 font-mono-tabular text-center text-xl tracking-[0.35em] text-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          <div id="pinGateError" class="hidden text-[11px] font-bold text-red-400 text-center mt-1.5">
+            Skeiv PIN-kota – royn aftur
+          </div>
+        </div>
+        <div class="flex items-center gap-2 pt-1">
+          <button type="button" onclick="closePinModal()"
+            class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">
+            Avbrýt
+          </button>
+          <button type="submit"
+            class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-lg">
+            Læs upp
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- SLIDE-OUT HAMBURGER MENU (☰ - BESKYTTET MED PIN) -->
   <div id="drawerBackdrop" onclick="closeSideDrawer()"
     class="hidden fixed inset-0 z-[750] bg-slate-950/75 backdrop-blur-xs transition-opacity"></div>
 
@@ -197,7 +234,10 @@
           </svg>
         </div>
         <div>
-          <div class="font-black text-sm tracking-wide uppercase">Tilbúgvingarvalmynd</div>
+          <div class="font-black text-sm tracking-wide uppercase flex items-center gap-1.5">
+            <span>Tilbúgvingarvalmynd</span>
+            <span class="text-[10px] text-emerald-400">🔓</span>
+          </div>
           <div class="text-[11px] text-slate-400">Allar 29 kommunur í Føroyum</div>
         </div>
       </div>
@@ -232,13 +272,38 @@
         </div>
       </div>
 
-      <!-- 2. Gøtur og genvegar -->
+      <!-- 2. Brandpostar – Tilføj & Fjern direkte på kortet -->
       <div class="space-y-2 pt-3 border-t border-slate-800">
-        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-          Gøtur og genvegar
+        <div class="text-xs font-extrabold uppercase tracking-wider text-red-400">
+          Brandpostar · Rætta kort
         </div>
 
-        <button onclick="closeSideDrawer(); startDrawingMode();"
+        <button onclick="closeSideDrawer(); startAddHydrantMode();"
+          class="w-full py-3 px-3.5 rounded-xl bg-[#dc2626] hover:bg-red-500 active:scale-[0.99] text-white font-extrabold text-sm shadow-lg flex items-center justify-between">
+          <span class="flex items-center gap-2">
+            <span>➕</span>
+            <span>Legg brandpost afturat</span>
+          </span>
+          <span class="text-[11px] font-extrabold bg-slate-950/25 px-2 py-0.5 rounded">Trýst á kort</span>
+        </button>
+
+        <button onclick="closeSideDrawer(); openManageHydrantsModal();"
+          class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
+          <span class="flex items-center gap-2">
+            <span class="text-red-400">🗑️</span>
+            <span>Umsit / Strika brandpostar</span>
+          </span>
+          <span id="drawerHydrantCountTag" class="font-mono-tabular text-xs bg-red-500/20 text-red-300 border border-red-400/40 px-2 py-0.5 rounded font-extrabold">43</span>
+        </button>
+      </div>
+
+      <!-- 3. Gøtur og genvegar (PIN-beskyttet) -->
+      <div class="space-y-2 pt-3 border-t border-slate-800">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-amber-400">
+          Gøtur og genvegar (PIN)
+        </div>
+
+        <button onclick="closeSideDrawer(); requirePin(() => startDrawingMode());"
           class="w-full py-3 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm shadow-lg flex items-center justify-between">
           <span class="flex items-center gap-2">
             <span>✏️</span>
@@ -255,12 +320,12 @@
             </div>
           </div>
           <div class="relative inline-flex items-center shrink-0">
-            <input type="checkbox" id="toggleShowAllPaths" onchange="toggleShowAllLearnedPaths(this.checked)" class="sr-only peer" />
+            <input type="checkbox" id="toggleShowAllPaths" onchange="handleToggleShowAllPathsPin(this)" class="sr-only peer" />
             <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
           </div>
         </label>
 
-        <button onclick="closeSideDrawer(); openPathsModal();"
+        <button onclick="closeSideDrawer(); requirePin(() => openPathsModal());"
           class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
           <span class="flex items-center gap-2">
             <span class="text-amber-400">🗺️</span>
@@ -270,10 +335,10 @@
         </button>
       </div>
 
-      <!-- 3. Dátur & Skýggj -->
+      <!-- 4. Dátur, My Maps-útflyting & Skýggj -->
       <div class="space-y-2 pt-3 border-t border-slate-800">
         <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-          Dátur &amp; Skýggj
+          Dátur &amp; Trygd
         </div>
 
         <button onclick="closeSideDrawer(); openIssuesOverviewModal();"
@@ -288,16 +353,21 @@
         <button onclick="closeSideDrawer(); openImportModal();"
           class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-100">
           <span class="text-sky-400">📥</span>
-          <span>Innles / Dagføring</span>
+          <span>Innles / Útflyt (KML / CSV)</span>
         </button>
 
         <button onclick="closeSideDrawer(); openCloudModal();"
           class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
           <span class="flex items-center gap-2">
             <span>☁️</span>
-            <span>Skýggj (Live-sync &amp; PIN)</span>
+            <span>Skýggj &amp; Broyt PIN</span>
           </span>
           <span id="drawerCloudStatusTag" class="font-mono-tabular text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">Lokal</span>
+        </button>
+
+        <button onclick="lockSessionNow()"
+          class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-center text-xs font-bold text-slate-400">
+          🔒 Læs valmynd aftur
         </button>
       </div>
     </div>
@@ -348,163 +418,7 @@
             <span>🔒</span>
             <span id="addressSearchScopeLabel">Leitar bara í: Sørvágs Kommuna</span>
           </span>
-          <button type="button" onclick="closeAddressSearchBar(); openSideDrawer();"
-            class="text-[10px] font-bold text-sky-300 hover:text-sky-200 underline shrink-0">
-            Broyt kommunu (☰)
-          </button>
-        </div>
-        <div class="flex -w-xs bg-[#0f172a] text-white shadow-2xl border-r-2 border-[#dc2626] transform -translate-x-full transition-transform duration-200 ease-out flex flex-col">
-    <div class="px-4 py-3.5 bg-[#090e1a] border-b border-slate-800 flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-lg bg-[#dc2626] flex items-center justify-center text-white font-black shadow">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.8 8 11.3 4.6-1.5 8-6.2 8-11.3V5.5L12 2z" />
-          </svg>
-        </div>
-        <div>
-          <div class="font-black text-sm tracking-wide uppercase">Tilbúgvingarvalmynd</div>
-          <div class="text-[11px] text-slate-400">Allar 29 kommunur í Føroyum</div>
-        </div>
-      </div>
-      <button onclick="closeSideDrawer()" aria-label="Lat valmynd aftur"
-        class="w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center border border-slate-700">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
-    </div>
-
-    <div class="p-4 space-y-5 overflow-y-auto flex-1">
-      <!-- 1. Kommuna-vælger -->
-      <div class="space-y-2">
-        <label for="kommunaSelect" class="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-amber-400">
-          <span>Vel Kommunu (29)</span>
-          <span class="text-[10px] font-mono-tabular text-slate-400">Føroyar</span>
-        </label>
-        <div class="relative">
-          <select id="kommunaSelect" onchange="handleKommunaChange(this.value)"
-            class="w-full h-11 pl-3 pr-9 rounded-xl bg-[#1e293b] hover:bg-slate-800 text-white font-extrabold text-sm border border-slate-600 appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-red-500">
-          </select>
-          <div class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-300">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </div>
-        </div>
-        <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-[11px] text-slate-300 flex items-center justify-between">
-          <span>Skrásett í kommununi:</span>
-          <span id="drawerKommunaStatsValue" class="font-mono-tabular font-bold text-white">43 postar · 0 gøtur</span>
-        </div>
-      </div>
-
-      <!-- 2. Gøtur og genvegar -->
-      <div class="space-y-2 pt-3 border-t border-slate-800">
-        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-          Gøtur og genvegar
-        </div>
-
-        <button onclick="closeSideDrawer(); startDrawingMode();"
-          class="w-full py-3 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm shadow-lg flex items-center justify-between">
-          <span class="flex items-center gap-2">
-            <span>✏️</span>
-            <span>+ Innlær gøtu</span>
-          </span>
-          <span class="text-[11px] font-extrabold bg-slate-950/15 px-2 py-0.5 rounded">Tekna á kort</span>
-        </button>
-
-        <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#1e293b] border border-slate-700 cursor-pointer hover:border-slate-500 transition">
-          <div class="min-w-0">
-            <div class="font-bold text-xs sm:text-sm text-white">Vís allar innlærdar gøtur</div>
-            <div class="text-[11px] text-slate-400 leading-snug mt-0.5">
-              Annars verða gøtur einans vístar, tá tær brúkast í einari virknari leið.
-            </div>
-          </div>
-          <div class="relative inline-flex items-center shrink-0">
-            <input type="checkbox" id="toggleShowAllPaths" onchange="toggleShowAllLearnedPaths(this.checked)" class="sr-only peer" />
-            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
-          </div>
-        </label>
-
-        <button onclick="closeSideDrawer(); openPathsModal();"
-          class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
-          <span class="flex items-center gap-2">
-            <span class="text-amber-400">🗺️</span>
-            <span>Umsit gøtur</span>
-          </span>
-          <span id="drawerPathCountBadge" class="font-mono-tabular text-xs bg-amber-500/20 text-amber-300 border border-amber-400/40 px-2 py-0.5 rounded font-extrabold">0</span>
-        </button>
-      </div>
-
-      <!-- 3. Dátur & Skýggj -->
-      <div class="space-y-2 pt-3 border-t border-slate-800">
-        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-          Dátur &amp; Skýggj
-        </div>
-
-        <button onclick="closeSideDrawer(); openImportModal();"
-          class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-100">
-          <span class="text-sky-400">📥</span>
-          <span>Innles / Dagføring</span>
-        </button>
-
-        <button onclick="closeSideDrawer(); openCloudModal();"
-          class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
-          <span class="flex items-center gap-2">
-            <span>☁️</span>
-            <span>Skýggj (Live-sync &amp; PIN)</span>
-          </span>
-          <span id="drawerCloudStatusTag" class="font-mono-tabular text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">Lokal</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="p-3 bg-[#090e1a] border-t border-slate-800 text-[11px] text-slate-400 text-center">
-      Sløkkiliðið · Tilbúgving í Føroyum
-    </div>
-  </aside>
-
-  <!-- LIVE AUTO-OPDATERINGS TOAST -->
-  <div id="autoUpdateToast" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-[700] bg-emerald-950/95 text-emerald-100 border border-emerald-400 px-4 py-2 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 max-w-[92vw]">
-    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0"></span>
-    <span id="autoUpdateToastText">Dátur dagførdar</span>
-  </div>
-
-  <!-- HOVEDINDHOLD -->
-  <main class="flex-1 max-w-2xl w-full mx-auto flex flex-col pb-8">
-
-    <!-- KORTSEKTION (ALTID SATELLIT) -->
-    <section class="bg-[#0f172a] pb-3 shadow-xl border-b border-slate-800">
-      <div class="bg-[#1e293b]/95 text-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs border-b border-slate-800">
-        <div class="flex items-center gap-1.5 min-w-0">
-          <span id="routingIndicator" class="hidden font-mono-tabular text-[10px] bg-amber-500/20 text-amber-300 border border-amber-400/40 px-1.5 py-0.5 rounded animate-pulse shrink-0">
-            ROKNAR...
-          </span>
-          <span class="font-bold text-slate-200 truncate text-[11px]" id="mapLayerTitle">Brandpostar í Sørvágs Kommunu</span>
-        </div>
-
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button id="btnToggleAddressSearch" type="button" onclick="toggleAddressSearchBar()"
-            class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 font-bold text-[11px] flex items-center gap-1 transition">
-            <span>🔍</span>
-            <span>Skriva bústað</span>
-          </button>
-
-          <button id="btnTogglePickOnMap" type="button" onclick="togglePickOnMapMode()"
-            class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sky-300 border border-slate-600 font-bold text-[11px] flex items-center gap-1 transition">
-            <span>📍</span>
-            <span id="btnPickOnMapLabel">Vel á korti</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Inline adressesøgnings-panel (strengt begrænset til valgte kommune) -->
-      <div id="addressSearchPanel" class="hidden bg-[#090e1a] px-2.5 py-2 border-b border-slate-700 space-y-1.5 relative z-30">
-        <div class="flex items-center justify-between gap-2 px-1 text-[11px]">
-          <span class="font-bold text-amber-300 flex items-center gap-1 truncate">
-            <span>🔒</span>
-            <span id="addressSearchScopeLabel">Leitar bara í: Sørvágs Kommuna</span>
-          </span>
-          <button type="button" onclick="closeAddressSearchBar(); openSideDrawer();"
+          <button type="button" onclick="closeAddressSearchBar(); requestPinAndOpenDrawer();"
             class="text-[10px] font-bold text-sky-300 hover:text-sky-200 underline shrink-0">
             Broyt kommunu (☰)
           </button>
@@ -541,6 +455,15 @@
           <span class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-ping"></span>
           <span>Trýst á kortið fyri at seta staðseting</span>
           <button type="button" onclick="togglePickOnMapMode(false)" class="ml-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px]">
+            Avbrýt
+          </button>
+        </div>
+
+        <!-- Tilføj ny brandpost banner -->
+        <div id="addHydrantBanner" class="hidden absolute top-2.5 left-1/2 -translate-x-1/2 z-[520] bg-red-950/95 text-red-100 px-3.5 py-2 rounded-xl shadow-2xl border-2 border-red-400 flex items-center gap-2.5 text-xs font-extrabold whitespace-nowrap">
+          <span class="w-2.5 h-2.5 rounded-full bg-red-400 animate-ping"></span>
+          <span>Trýst á kortið har brandposturin er</span>
+          <button type="button" onclick="cancelAddHydrantMode()" class="ml-1 px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-slate-200 text-[10px]">
             Avbrýt
           </button>
         </div>
@@ -647,20 +570,35 @@
       <div id="nearestCardsList" class="space-y-2.5"></div>
     </section>
 
-    <!-- INFO-KORT OM AKTIV BRANDPOST -->
-    <section id="selectedDetailCard" class="hidden mx-3 mt-4 bg-[#0f172a] rounded-2xl border border-slate-700 p-3.5 shadow-xl space-y-2.5">
+    <!-- INFO-KORT OM AKTIV BRANDPOST + STATUSRAPPORTERING + SLET (PIN) -->
+    <section id="selectedDetailCard" class="hidden mx-3 mt-4 bg-[#0f172a] rounded-2xl border border-slate-700 p-3.5 shadow-xl space-y-3">
       <div class="flex items-start justify-between gap-2">
-        <div>
-          <span id="detailTypePill" class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40 mb-1">
-            Brandpostur
-          </span>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-1.5 mb-1">
+            <span id="detailTypePill" class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40">
+              Brandpostur
+            </span>
+            <span id="detailStatusBadge" class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+              ✓ Í rakstri
+            </span>
+          </div>
           <h3 id="detailTitle" class="font-black text-base text-white">Nr. 1</h3>
           <p id="detailSubtitle" class="text-xs text-slate-400 mt-0.5">Sørvágs Kommuna</p>
         </div>
         <button type="button" onclick="document.getElementById('selectedDetailCard').classList.add('hidden')"
-          class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center border border-slate-700 text-xs font-bold">
+          class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center border border-slate-700 text-xs font-bold shrink-0">
           ✕
         </button>
+      </div>
+
+      <!-- Advarsel / Fejlbesked hvis brandposten har statusrapport -->
+      <div id="detailIssueAlert" class="hidden p-2.5 rounded-xl border text-xs space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span id="detailIssueHeadline" class="font-black uppercase tracking-wide">⚠️ Feilur / Viðmerking</span>
+          <span id="detailIssueTimestamp" class="font-mono-tabular text-[10px] opacity-80"></span>
+        </div>
+        <p id="detailIssueDescription" class="leading-snug"></p>
+        <img id="detailIssuePhoto" src="" alt="Mynd av brandposti" class="hidden w-full max-h-48 object-cover rounded-lg border border-slate-700/80" />
       </div>
 
       <div class="grid grid-cols-3 gap-2 text-center bg-slate-950/90 p-2.5 rounded-xl border border-slate-800">
@@ -673,22 +611,227 @@
           <div id="detailAirDist" class="font-mono-tabular font-black text-sm text-slate-200 mt-0.5">—</div>
         </div>
         <div>
-          <div class="text-[10px] text-slate-400 uppercase font-bold">Kapasitetur</div>
+          <div class="text-[10px] text-slate-400 uppercase font-bold">Slag</div>
           <div id="detailFlow" class="font-mono-tabular font-black text-sm text-sky-300 mt-0.5">—</div>
         </div>
       </div>
 
-      <div class="flex items-center justify-between gap-2 pt-1">
-        <span id="detailCoords" class="font-mono-tabular text-[11px] text-slate-400">62.0705°N 07.3085°W</span>
+      <!-- Handlingsknapper: Status & Mynd + Google Maps -->
+      <div class="grid grid-cols-2 gap-2 pt-0.5">
+        <button type="button" onclick="openStatusReportModal()"
+          class="px-3 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow">
+          <span>📋</span>
+          <span>Status &amp; Mynd</span>
+        </button>
+
         <a id="detailGoogleMapsBtn" href="#" target="_blank" rel="noopener noreferrer"
-          class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs flex items-center gap-1.5 shadow">
+          class="px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow">
           <span>🧭</span>
-          <span>Opna í Google Maps</span>
+          <span>Google Maps</span>
         </a>
+      </div>
+
+      <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/80">
+        <span id="detailCoords" class="font-mono-tabular">62.0695°N 07.3085°W</span>
+        <div class="flex items-center gap-2">
+          <span id="detailPriorityHint" class="text-[10px] font-semibold text-slate-400"></span>
+          <button type="button" onclick="requirePin(() => deleteHydrantById(state.selectedHydrantId))"
+            class="px-2 py-1 rounded bg-red-950/80 hover:bg-red-900 border border-red-800/80 text-red-300 font-bold text-[10px]">
+            🗑️ Strika
+          </button>
+        </div>
       </div>
     </section>
 
   </main>
+
+  <!-- MODAL: OPRET NY BRANDPOST -->
+  <div id="newHydrantModal" class="hidden fixed inset-0 z-[830] bg-slate-950/85 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+    <div class="bg-[#0f172a] border border-slate-700 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-[#090e1a] border-b border-slate-800 flex items-center justify-between">
+        <h3 class="font-black text-sm uppercase tracking-wide text-red-400 flex items-center gap-2">
+          <span>➕</span>
+          <span>Legg nýggjan brandpost afturat</span>
+        </h3>
+        <button type="button" onclick="closeModal('newHydrantModal')" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs text-slate-200">
+        <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 font-mono-tabular text-[11px] text-amber-300 flex items-center justify-between">
+          <span>Staðseting:</span>
+          <span id="newHydrantCoordsText">62.0700°N 07.3080°W</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="font-bold text-slate-300 block mb-1">Nummar</label>
+            <input type="text" id="newHydrantNr" placeholder="44"
+              class="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-700 font-mono-tabular text-xs text-white" />
+          </div>
+          <div class="col-span-2">
+            <label class="font-bold text-slate-300 block mb-1">Slag</label>
+            <select id="newHydrantType" class="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white">
+              <option value="HYDRANT">Brandpostur</option>
+              <option value="TANK">Vatntangi / Súgustað</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-300 block mb-1">Navn / Bústaður</label>
+          <input type="text" id="newHydrantName" placeholder="T.d. Bíggjarvegur 24"
+            class="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-300 block mb-1">Viðmerking (valfrítt)</label>
+          <input type="text" id="newHydrantNote" placeholder="T.d. Við vegkantin norðanfyri"
+            class="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+        </div>
+      </div>
+      <div class="p-3 bg-[#090e1a] border-t border-slate-800 flex items-center justify-between gap-2">
+        <button type="button" onclick="closeModal('newHydrantModal')"
+          class="px-3.5 py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs">
+          Avbrýt
+        </button>
+        <button type="button" onclick="saveNewHydrant()"
+          class="flex-1 py-2.5 rounded-xl bg-[#dc2626] hover:bg-red-500 text-white font-black text-xs shadow-lg">
+          ✓ Goym brandpost
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: UMSIT / STRIKA BRANDPOSTAR -->
+  <div id="manageHydrantsModal" class="hidden fixed inset-0 z-[825] bg-slate-950/85 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+    <div class="bg-[#0f172a] border border-slate-700 rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-[#090e1a] border-b border-slate-800 flex items-center justify-between">
+        <h3 class="font-black text-sm uppercase tracking-wide text-red-400 flex items-center gap-2">
+          <span>🗑️</span>
+          <span>Umsit / Strika brandpostar</span>
+        </h3>
+        <button type="button" onclick="closeModal('manageHydrantsModal')" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+      <div id="manageHydrantsList" class="p-4 overflow-y-auto space-y-2 flex-1"></div>
+      <div class="p-3 bg-[#090e1a] border-t border-slate-800 flex items-center justify-between gap-2">
+        <button type="button" onclick="closeModal('manageHydrantsModal'); startAddHydrantMode();"
+          class="px-3.5 py-2 rounded-xl bg-[#dc2626] hover:bg-red-500 text-white font-extrabold text-xs">
+          + Legg brandpost afturat
+        </button>
+        <button type="button" onclick="closeModal('manageHydrantsModal')"
+          class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs">
+          Lat aftur
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: STATUSRAPPORTERING (BILLEDE, FEJL/MANGLER, UDE AF DRIFT / LAVERE PRIORITET) -->
+  <div id="statusReportModal" class="hidden fixed inset-0 z-[820] bg-slate-950/85 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+    <div class="bg-[#0f172a] border border-slate-700 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-[#090e1a] border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="font-black text-sm uppercase tracking-wide text-amber-400 flex items-center gap-2">
+            <span>📋</span>
+            <span>Statusfráboðan · Feilir &amp; Manglar</span>
+          </h3>
+          <div id="reportModalHydrantTitle" class="text-[11px] text-slate-400 font-bold mt-0.5">Nr. 1</div>
+        </div>
+        <button type="button" onclick="closeModal('statusReportModal')" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-3.5 text-xs text-slate-200">
+        <div class="space-y-1.5">
+          <label class="font-extrabold uppercase tracking-wider text-[11px] text-slate-400 block">
+            1. Vel støðu / raðfesting
+          </label>
+          <div class="grid grid-cols-1 gap-2">
+            <label class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer has-[:checked]:border-emerald-400 has-[:checked]:bg-emerald-950/30">
+              <input type="radio" name="hydrantStatusRadio" value="OK" class="accent-emerald-500 w-4 h-4" checked />
+              <div>
+                <div class="font-extrabold text-emerald-300">✓ Í rakstri (Alt í lagi)</div>
+                <div class="text-[11px] text-slate-400">Fullur kapasitetur og vanlig raðfesting.</div>
+              </div>
+            </label>
+
+            <label class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer has-[:checked]:border-amber-400 has-[:checked]:bg-amber-950/30">
+              <input type="radio" name="hydrantStatusRadio" value="LOW_PRIORITY" class="accent-amber-500 w-4 h-4" />
+              <div>
+                <div class="font-extrabold text-amber-300">⚠️ Lægri raðfesting (Feilur / mangul)</div>
+                <div class="text-[11px] text-slate-400">Kann brúkast í neyðstøðu, men verður raðfest aftanfyri feilfríar brandpostar.</div>
+              </div>
+            </label>
+
+            <label class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer has-[:checked]:border-red-500 has-[:checked]:bg-red-950/40">
+              <input type="radio" name="hydrantStatusRadio" value="OUT_OF_SERVICE" class="accent-red-500 w-4 h-4" />
+              <div>
+                <div class="font-extrabold text-red-300">🚫 Úr rakstri (Meld úr rakstri)</div>
+                <div class="text-[11px] text-slate-400">Verður ikki valdur sum virkin brandpostur í útrokningini.</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="reportIssueNoteInput" class="font-extrabold uppercase tracking-wider text-[11px] text-slate-400 block">
+            2. Lýsing av feili ella manglum
+          </label>
+          <textarea id="reportIssueNoteInput" rows="3"
+            placeholder="T.d. lokið situr fast, lágt vatntrýst, bilur stendur fyri, ella skelti manglar..."
+            class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-400"></textarea>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="font-extrabold uppercase tracking-wider text-[11px] text-slate-400 block">
+            3. Legg mynd inn (myndatól ella myndasavn)
+          </label>
+          <div class="flex items-center gap-2">
+            <label class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-extrabold text-xs text-center cursor-pointer flex items-center justify-center gap-2">
+              <span>📷</span>
+              <span>Tak mynd / Vel mynd</span>
+              <input type="file" id="reportPhotoInput" accept="image/*" capture="environment" onchange="handleReportPhotoSelected(this)" class="hidden" />
+            </label>
+            <button type="button" id="btnRemoveReportPhoto" onclick="clearReportPhoto()" class="hidden px-3 py-2.5 rounded-xl bg-red-950 hover:bg-red-900 border border-red-800 text-red-200 font-bold text-xs">
+              Strika mynd
+            </button>
+          </div>
+          <div id="reportPhotoPreviewWrap" class="hidden pt-1">
+            <img id="reportPhotoPreviewImg" src="" alt="Forhåndsvisning" class="w-full max-h-44 object-cover rounded-xl border border-slate-700" />
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3 bg-[#090e1a] border-t border-slate-800 flex items-center justify-between gap-2">
+        <button type="button" onclick="closeModal('statusReportModal')"
+          class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">
+          Avbrýt
+        </button>
+        <button type="button" onclick="saveStatusReport()"
+          class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-lg">
+          ✓ Goym statusfráboðan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: OVERSIGT OVER FEJL & UDE AF DRIFT -->
+  <div id="issuesOverviewModal" class="hidden fixed inset-0 z-[810] bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+    <div class="bg-[#0f172a] border border-slate-700 rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-[#090e1a] border-b border-slate-800 flex items-center justify-between">
+        <h3 class="font-black text-sm uppercase tracking-wide text-amber-400 flex items-center gap-2">
+          <span>⚠️</span>
+          <span>Brandpostar við feili ella úr rakstri</span>
+        </h3>
+        <button type="button" onclick="closeModal('issuesOverviewModal')" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+      <div id="issuesOverviewList" class="p-4 overflow-y-auto space-y-2.5 flex-1"></div>
+      <div class="p-3 bg-[#090e1a] border-t border-slate-800 text-right">
+        <button type="button" onclick="closeModal('issuesOverviewModal')"
+          class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs">
+          Lat aftur
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL 1: UMSIT INNLÆRDAR GØTUR -->
   <div id="pathsModal" class="hidden fixed inset-0 z-[800] bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
@@ -714,23 +857,23 @@
     </div>
   </div>
 
-  <!-- MODAL 2: INNLES / DAGFØR DATA (CSV / GEOJSON) -->
+  <!-- MODAL 2: INNLES / ÚTFLYT DATA (KML / CSV / GEOJSON) -->
   <div id="importModal" class="hidden fixed inset-0 z-[800] bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
     <div class="bg-[#0f172a] border border-slate-700 rounded-2xl w-full max-w-lg max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
       <div class="px-4 py-3 bg-[#090e1a] border-b border-slate-800 flex items-center justify-between">
         <h3 class="font-black text-sm uppercase tracking-wide text-sky-400 flex items-center gap-2">
           <span>📥</span>
-          <span>Innles / Útflyt brandpostar</span>
+          <span>Innles / Útflyt (Google My Maps KML &amp; CSV)</span>
         </h3>
         <button type="button" onclick="closeModal('importModal')" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
       </div>
       <div class="p-4 overflow-y-auto space-y-3 text-xs text-slate-300">
         <p class="leading-relaxed">
-          Tú kanst innlesa eina <strong>CSV</strong> ella <strong>GeoJSON</strong> fílu fyri valdu kommununa (<strong id="importKommunaName" class="text-white">Sørvágs Kommuna</strong>), ella útflyta verandi skráseting til trygdaravrit.
+          Tú kanst innlesa <strong>KML</strong>, <strong>CSV</strong> (t.d. úr Google My Maps) ella <strong>GeoJSON</strong> fyri <strong id="importKommunaName" class="text-white">Sørvágs Kommuna</strong>, ella útflyta kortið sum KML til Google My Maps.
         </p>
         <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
-          <div class="font-bold text-slate-200">Vel CSV ella GeoJSON fílu:</div>
-          <input type="file" id="importFileInput" accept=".csv,.json,.geojson,.txt"
+          <div class="font-bold text-slate-200">Vel KML, CSV ella GeoJSON fílu:</div>
+          <input type="file" id="importFileInput" accept=".kml,.csv,.json,.geojson,.txt"
             class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-extrabold file:bg-sky-600 file:text-white hover:file:bg-sky-500" />
           <button type="button" onclick="processImportedFile()"
             class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs shadow">
@@ -738,26 +881,30 @@
           </button>
         </div>
         <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="exportCurrentDataKml()"
+            class="py-2.5 px-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 font-bold text-emerald-200">
+            ⬇ Útflyt KML (My Maps)
+          </button>
           <button type="button" onclick="exportCurrentDataJson()"
             class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-slate-200">
             ⬇ Útflyt JSON
           </button>
-          <button type="button" onclick="resetToDefaultData()"
-            class="py-2.5 px-3 rounded-xl bg-red-950/70 hover:bg-red-900 border border-red-800 font-bold text-red-200">
-            ↺ Nullstilla til grunddata
-          </button>
         </div>
+        <button type="button" onclick="resetToDefaultData()"
+          class="w-full py-2 px-3 rounded-xl bg-red-950/70 hover:bg-red-900 border border-red-800 font-bold text-red-200">
+          ↺ Nullstilla til upprunaligu 43 brandpostarnar
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL 3: SKÝGGJ / LIVE-SYNC & PIN -->
+  <!-- MODAL 3: SKÝGGJ / LIVE-SYNC & BROYT PIN -->
   <div id="cloudModal" class="hidden fixed inset-0 z-[800] bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
     <div class="bg-[#0f172a] border border-slate-700 rounded-2xl w-full max-w-lg max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
       <div class="px-4 py-3 bg-[#090e1a] border-b border-slate-800 flex items-center justify-between">
         <h3 class="font-black text-sm uppercase tracking-wide text-emerald-400 flex items-center gap-2">
           <span>☁️</span>
-          <span>Skýggj · Live-samstilling</span>
+          <span>Skýggj · Live-samstilling &amp; PIN</span>
         </h3>
         <button type="button" onclick="closeModal('cloudModal')" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
       </div>
@@ -767,6 +914,18 @@
           <span id="cloudModalStatusText" class="font-mono-tabular font-extrabold text-amber-300">Lokal goymsla (Offline tilbúgvin)</span>
         </div>
 
+        <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+          <label class="font-bold text-amber-300 block">Broyt PIN-kotu (Standard er 1120):</label>
+          <div class="flex items-center gap-2">
+            <input type="text" id="newPinSettingInput" inputmode="numeric" maxlength="10" placeholder="Nýggj PIN-kota"
+              class="flex-1 h-10 px-3 rounded-xl bg-slate-950 border border-slate-700 font-mono-tabular text-xs text-white" />
+            <button type="button" onclick="updateAppPinCode()"
+              class="h-10 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs">
+              Goym PIN
+            </button>
+          </div>
+        </div>
+
         <div class="space-y-1.5">
           <label class="font-bold text-slate-200 block">Firebase Config (JSON ella JavaScript):</label>
           <textarea id="firebaseConfigInput" rows="4"
@@ -774,39 +933,20 @@
             class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 font-mono-tabular text-[11px] text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
         </div>
 
-        <div class="flex items-center gap-2">
-          <input type="password" id="cloudPinInput" maxlength="8" placeholder="PIN (t.d. 1120)"
-            class="w-32 h-10 px-3 rounded-xl bg-slate-950 border border-slate-700 font-mono-tabular text-xs text-white" />
-          <button type="button" onclick="saveCloudConfigFromModal()"
-            class="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow">
-            Sambind við skýggið
-          </button>
-        </div>
-
-        <p class="text-[11px] text-slate-400 leading-relaxed">
-          Allir brandpostar og innlærdar gøtur verða altíð goymdar lokalt á telefonini, so appin virkar uttan netsamband.
-        </p>
+        <button type="button" onclick="saveCloudConfigFromModal()"
+          class="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow">
+          Sambind við skýggið
+        </button>
       </div>
     </div>
   </div>
 
   <script>
     // =========================================================================
-    // 1. VALGFRI INDBYGGET FIREBASE KONFIGURATION (til Live-sync på tværs af hold)
-    //    Indsæt dit firebaseConfig-objekt herunder, hvis alle enheder automatisk
-    //    skal være koblet på samme Firebase Firestore-database uden opsætning.
+    // 1. VALGFRI INDBYGGET FIREBASE KONFIGURATION & STANDARD PIN (1120)
     // =========================================================================
     const EMBEDDED_FIREBASE_CONFIG = null;
-    /* Eksempel:
-    const EMBEDDED_FIREBASE_CONFIG = {
-      apiKey: "DIN_API_KEY",
-      authDomain: "DIT_PROJEKT.firebaseapp.com",
-      projectId: "DIT_PROJEKT_ID",
-      storageBucket: "DIT_PROJEKT.appspot.com",
-      messagingSenderId: "123456789",
-      appId: "1:123456789:web:abcdef"
-    };
-    */
+    const DEFAULT_PIN_CODE = "1120";
 
     // =========================================================================
     // 2. ALLE 29 FÆRØSKE KOMMUNER MED KOORDINATER, AFGRÆNSNINGER & BYGDER
@@ -836,7 +976,7 @@
       { id: "Skúvoyar Kommuna", name: "Skúvoyar Kommuna", center: [61.7717, -6.8044], zoom: 14, bounds: [-6.86, 61.74, -6.75, 61.80], villages: ["Skúvoy", "Stóra Dímun"] },
       { id: "Sumbiar Kommuna", name: "Sumbiar Kommuna", center: [61.4044, -6.7114], zoom: 13, bounds: [-6.78, 61.38, -6.64, 61.46], villages: ["Sumba", "Lopra", "Akrar", "Víkarbyrgi"] },
       { id: "Sunda Kommuna", name: "Sunda Kommuna", center: [62.2150, -7.0250], zoom: 12, bounds: [-7.22, 62.14, -6.86, 62.32], villages: ["Oyrarbakki", "Norðskáli", "Oyri", "Hósvík", "Hvalvík", "Streymnes", "Saksun", "Haldórsvík", "Langasandur", "Nesvík", "Gjógv", "Tjørnuvík"] },
-      { id: "Sørvágs Kommuna", name: "Sørvágs Kommuna", center: [62.0705, -7.3085], zoom: 15, bounds: [-7.68, 62.04, -7.25, 62.14], villages: ["Sørvágur", "Bøur", "Gásadalur", "Mykines"] },
+      { id: "Sørvágs Kommuna", name: "Sørvágs Kommuna", center: [62.0695, -7.3085], zoom: 15, bounds: [-7.68, 62.04, -7.25, 62.14], villages: ["Sørvágur", "Bøur", "Gásadalur", "Mykines"] },
       { id: "Tórshavnar Kommuna", name: "Tórshavnar Kommuna", center: [62.0079, -6.7903], zoom: 13, bounds: [-6.95, 61.94, -6.63, 62.14], villages: ["Tórshavn", "Hoyvík", "Argir", "Kaldbak", "Kaldbaksbotnur", "Kollafjørður", "Signabøur", "Oyrareingir", "Norðradalur", "Syðradalur", "Velbastaður", "Kirkjubøur", "Nólsoy", "Hestur", "Koltur"] },
       { id: "Tvøroyrar Kommuna", name: "Tvøroyrar Kommuna", center: [61.5553, -6.8061], zoom: 14, bounds: [-6.88, 61.52, -6.73, 61.59], villages: ["Tvøroyri", "Trongisvágur", "Froðba", "Øravík", "Øravíkarlíð"] },
       { id: "Vága Kommuna", name: "Vága Kommuna", center: [62.0567, -7.1539], zoom: 13, bounds: [-7.27, 62.02, -7.06, 62.11], villages: ["Miðvágur", "Sandavágur", "Vatnsoyrar"] },
@@ -846,95 +986,623 @@
     ];
 
     // =========================================================================
-    // 3. STANDARD BRANDPOSTAR Í SØRVÁGS KOMMUNU (43 POSTAR)
+    // 3. DINE 43 NØJAGTIGE BRANDPOSTAR FRA GOOGLE MY MAPS (SØRVÁGS KOMMUNA)
     // =========================================================================
     const DEFAULT_HYDRANTS = [
-      { id: "SRV-01", nr: "1", name: "Bíggjarvegur 2 (Miðbýurin)", kommuna: "Sørvágs Kommuna", lat: 62.07065, lng: -7.30840, type: "HYDRANT", flow: "1200 L/min", note: "Yvirjarðarbrandpostur við høvuðsvegin" },
-      { id: "SRV-02", nr: "2", name: "Bíggjarvegur 14", kommuna: "Sørvágs Kommuna", lat: 62.07115, lng: -7.31060, type: "HYDRANT", flow: "1200 L/min", note: "Við vegkantin norðanfyri" },
-      { id: "SRV-03", nr: "3", name: "Bíggjarvegur 28", kommuna: "Sørvágs Kommuna", lat: 62.07170, lng: -7.31310, type: "HYDRANT", flow: "1100 L/min", note: "Við innkoyring til sethús" },
-      { id: "SRV-04", nr: "4", name: "Bíggjarvegur 42 (Vestari endi)", kommuna: "Sørvágs Kommuna", lat: 62.07230, lng: -7.31590, type: "HYDRANT", flow: "1000 L/min", note: "Endabrandpostur vestanfyri" },
-      { id: "SRV-05", nr: "5", name: "Høvuðsvegurin / Úti á Bakka", kommuna: "Sørvágs Kommuna", lat: 62.06995, lng: -7.30650, type: "HYDRANT", flow: "1400 L/min", note: "Høvuðsleiðing Ø150" },
-      { id: "SRV-06", nr: "6", name: "Kirkjuvegur 4 (Við kirkjuna)", kommuna: "Sørvágs Kommuna", lat: 62.07135, lng: -7.30710, type: "HYDRANT", flow: "1200 L/min", note: "Beint við Sørvágs kirkju" },
-      { id: "SRV-07", nr: "7", name: "Skúlavegur 2 (Við skúlan)", kommuna: "Sørvágs Kommuna", lat: 62.07205, lng: -7.30540, type: "HYDRANT", flow: "1500 L/min", note: "Við Sørvágs skúla og ítróttarhøll" },
-      { id: "SRV-08", nr: "8", name: "Skúlavegur 12 (Ovara gøta)", kommuna: "Sørvágs Kommuna", lat: 62.07285, lng: -7.30680, type: "HYDRANT", flow: "1100 L/min", note: "Ovara sethúsaøki" },
-      { id: "SRV-09", nr: "9", name: "Ítróttarvegur (Við vøllin)", kommuna: "Sørvágs Kommuna", lat: 62.07250, lng: -7.30360, type: "HYDRANT", flow: "1300 L/min", note: "Við fótbóltsvøllin á Dungasandi" },
-      { id: "SRV-10", nr: "10", name: "Dungasandur 6", kommuna: "Sørvágs Kommuna", lat: 62.07310, lng: -7.30210, type: "HYDRANT", flow: "1200 L/min", note: "Sama síða sum ítróttarhøllin" },
-      { id: "SRV-11", nr: "11", name: "Dungasandur 18", kommuna: "Sørvágs Kommuna", lat: 62.07355, lng: -7.30020, type: "HYDRANT", flow: "1100 L/min", note: "Eystari partur av Dungasandi" },
-      { id: "SRV-12", nr: "12", name: "Áarvegur 3 (Við Stórá)", kommuna: "Sørvágs Kommuna", lat: 62.07080, lng: -7.30490, type: "HYDRANT", flow: "1300 L/min", note: "Við brúnna um Stórá" },
-      { id: "SRV-13", nr: "13", name: "Áarvegur 15", kommuna: "Sørvágs Kommuna", lat: 62.07165, lng: -7.30410, type: "HYDRANT", flow: "1100 L/min", note: "Við áarbakkan" },
-      { id: "SRV-14", nr: "14", name: "Niðari Vegur 8", kommuna: "Sørvágs Kommuna", lat: 62.06940, lng: -7.30880, type: "HYDRANT", flow: "1250 L/min", note: "Niðanfyri høvuðsvegin" },
-      { id: "SRV-15", nr: "15", name: "Niðari Vegur 20", kommuna: "Sørvágs Kommuna", lat: 62.06985, lng: -7.31120, type: "HYDRANT", flow: "1200 L/min", note: "Vestari niðari vegur" },
-      { id: "SRV-16", nr: "16", name: "Havnarlagið 1 (Vestara bryggja)", kommuna: "Sørvágs Kommuna", lat: 62.06835, lng: -7.31250, type: "HYDRANT", flow: "1600 L/min", note: "Høgt trýst á havnarlagnum" },
-      { id: "SRV-17", nr: "17", name: "Havnarlagið 5 (Miðbryggja)", kommuna: "Sørvágs Kommuna", lat: 62.06810, lng: -7.30960, type: "HYDRANT", flow: "1600 L/min", note: "Við fiskavirkið / landingarmiðstøð" },
-      { id: "SRV-18", nr: "18", name: "Havnarlagið 9 (Eystara bryggja)", kommuna: "Sørvágs Kommuna", lat: 62.06795, lng: -7.30690, type: "HYDRANT", flow: "1500 L/min", note: "Við bátahylin" },
-      { id: "SRV-19", nr: "19", name: "Sjógøta 4", kommuna: "Sørvágs Kommuna", lat: 62.06885, lng: -7.30750, type: "HYDRANT", flow: "1300 L/min", note: "Millum havnina og miðbýin" },
-      { id: "SRV-20", nr: "20", name: "Sjógøta 14", kommuna: "Sørvágs Kommuna", lat: 62.06865, lng: -7.30480, type: "HYDRANT", flow: "1300 L/min", note: "Eystari partur av Sjógøtu" },
-      { id: "SRV-21", nr: "21", name: "Ídnaðarøkið 2 (Vestari)", kommuna: "Sørvágs Kommuna", lat: 62.06745, lng: -7.30350, type: "HYDRANT", flow: "1600 L/min", note: "Ídnaðarøkið við havnina" },
-      { id: "SRV-22", nr: "22", name: "Ídnaðarøkið 8 (Eystari)", kommuna: "Sørvágs Kommuna", lat: 62.06690, lng: -7.30080, type: "HYDRANT", flow: "1600 L/min", note: "Við stóru goymslubygningarnar" },
-      { id: "SRV-23", nr: "23", name: "Flogvallarvegur 4", kommuna: "Sørvágs Kommuna", lat: 62.06820, lng: -7.29950, type: "HYDRANT", flow: "1400 L/min", note: "Á veg móti flogvøllinum" },
-      { id: "SRV-24", nr: "24", name: "Flogvallarvegur 18", kommuna: "Sørvágs Kommuna", lat: 62.06730, lng: -7.29520, type: "HYDRANT", flow: "1400 L/min", note: "Við innkoyring til ídnað" },
-      { id: "SRV-25", nr: "25", name: "Flogvallarvegur 32 (Við terminalin)", kommuna: "Sørvágs Kommuna", lat: 62.06635, lng: -7.28980, type: "HYDRANT", flow: "1800 L/min", note: "Vága Floghavn uttandura brandpostur" },
-      { id: "SRV-26", nr: "26", name: "Vága Floghavn – Vestari hangar", kommuna: "Sørvágs Kommuna", lat: 62.06590, lng: -7.28450, type: "HYDRANT", flow: "1800 L/min", note: "Hangarøkið vestanfyri" },
-      { id: "SRV-27", nr: "27", name: "Vága Floghavn – Eystari hangar", kommuna: "Sørvágs Kommuna", lat: 62.06540, lng: -7.27850, type: "HYDRANT", flow: "1800 L/min", note: "Hangarøkið eystanfyri" },
-      { id: "SRV-28", nr: "28", name: "Brekkugøta 3", kommuna: "Sørvágs Kommuna", lat: 62.07150, lng: -7.30910, type: "HYDRANT", flow: "1100 L/min", note: "Ovara brekkan" },
-      { id: "SRV-29", nr: "29", name: "Brekkugøta 15", kommuna: "Sørvágs Kommuna", lat: 62.07240, lng: -7.30980, type: "HYDRANT", flow: "1050 L/min", note: "Ovara nýbyggjaragøta" },
-      { id: "SRV-30", nr: "30", name: "Hlíðarvegur 6", kommuna: "Sørvágs Kommuna", lat: 62.07320, lng: -7.30840, type: "HYDRANT", flow: "1000 L/min", note: "Ovara sethús" },
-      { id: "SRV-31", nr: "31", name: "Hlíðarvegur 18", kommuna: "Sørvágs Kommuna", lat: 62.07375, lng: -7.30520, type: "HYDRANT", flow: "1000 L/min", note: "Við vatnbrunnin / ovara veg" },
-      { id: "SRV-32", nr: "32", name: "Vatnverkið / Høvuðstangi Sørvágur", kommuna: "Sørvágs Kommuna", lat: 62.07460, lng: -7.30380, type: "TANK", flow: "500 m³ tangi", note: "Høvuðsvatntangi omanfyri bygdina" },
-      { id: "SRV-33", nr: "33", name: "Stórá – Súgustaður við brúnna", kommuna: "Sørvágs Kommuna", lat: 62.07030, lng: -7.30460, type: "TANK", flow: "Áarvatn", note: "Atkomuligt súgustað til sløkkibil" },
-      { id: "SRV-34", nr: "34", name: "Bøur – Niðari vegur (Við kirkjuna)", kommuna: "Sørvágs Kommuna", lat: 62.08725, lng: -7.36980, type: "HYDRANT", flow: "1000 L/min", note: "Miðskeiðis í Bø" },
-      { id: "SRV-35", nr: "35", name: "Bøur – Ovari vegur", kommuna: "Sørvágs Kommuna", lat: 62.08810, lng: -7.36790, type: "HYDRANT", flow: "950 L/min", note: "Ovara partur av Bø" },
-      { id: "SRV-36", nr: "36", name: "Bøur – Vatntangi", kommuna: "Sørvágs Kommuna", lat: 62.08940, lng: -7.36620, type: "TANK", flow: "150 m³ tangi", note: "Vatntangi omanfyri Bø" },
-      { id: "SRV-37", nr: "37", name: "Gásadalur – Miðbygd", kommuna: "Sørvágs Kommuna", lat: 62.11120, lng: -7.43480, type: "HYDRANT", flow: "950 L/min", note: "Við høvuðsvegin í Gásadali" },
-      { id: "SRV-38", nr: "38", name: "Gásadalur – Eystari partur", kommuna: "Sørvágs Kommuna", lat: 62.11060, lng: -7.43190, type: "HYDRANT", flow: "900 L/min", note: "Við tunnilsmunnan / húsini" },
-      { id: "SRV-39", nr: "39", name: "Gásadalur – Vatntangi", kommuna: "Sørvágs Kommuna", lat: 62.11260, lng: -7.43350, type: "TANK", flow: "120 m³ tangi", note: "Vatntangi omanfyri Gásadal" },
-      { id: "SRV-40", nr: "40", name: "Mykines – Miðbygd (Við kirkjuna)", kommuna: "Sørvágs Kommuna", lat: 62.10360, lng: -7.64420, type: "HYDRANT", flow: "850 L/min", note: "Miðskeiðis í Mykines bygd" },
-      { id: "SRV-41", nr: "41", name: "Mykines – Eystari partur", kommuna: "Sørvágs Kommuna", lat: 62.10410, lng: -7.64180, type: "HYDRANT", flow: "850 L/min", note: "Ovara gøta í Mykinesi" },
-      { id: "SRV-42", nr: "42", name: "Mykines – Vatntangi", kommuna: "Sørvágs Kommuna", lat: 62.10520, lng: -7.64310, type: "TANK", flow: "100 m³ tangi", note: "Vatntangi omanfyri bygdina" },
-      { id: "SRV-43", nr: "43", name: "Sørvágur – Sløkkiliðsstøðin", kommuna: "Sørvágs Kommuna", lat: 62.06915, lng: -7.30290, type: "HYDRANT", flow: "1600 L/min", note: "Beint uttanfyri brandstøðina" }
-    ];
+  {
+    "id": "SRV-01",
+    "nr": "1",
+    "name": "Brandpostur #1",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0680337,
+    "lng": -7.3032444,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-02",
+    "nr": "2",
+    "name": "Brandpostur #2",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0679961,
+    "lng": -7.3056166,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-03",
+    "nr": "3",
+    "name": "Brandpostur #3",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0673255,
+    "lng": -7.3082161,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-04",
+    "nr": "4",
+    "name": "Brandpostur #4",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0675688,
+    "lng": -7.3109753,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-05",
+    "nr": "5",
+    "name": "Brandpostur #5",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0687171,
+    "lng": -7.3037625,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-06",
+    "nr": "6",
+    "name": "Brandpostur #6",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0692211,
+    "lng": -7.3082509,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-07",
+    "nr": "7",
+    "name": "Brandpostur #7",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0704402,
+    "lng": -7.3112426,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-08",
+    "nr": "8",
+    "name": "Brandpostur #8",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0689275,
+    "lng": -7.3099824,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-09",
+    "nr": "9",
+    "name": "Brandpostur #9",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0700816,
+    "lng": -7.3135124,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-10",
+    "nr": "10",
+    "name": "Brandpostur #10",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0693318,
+    "lng": -7.3181784,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-11",
+    "nr": "11",
+    "name": "Brandpostur #11",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0686626,
+    "lng": -7.3213198,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-12",
+    "nr": "12",
+    "name": "Brandpostur #12",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0684152,
+    "lng": -7.3185312,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-13",
+    "nr": "13",
+    "name": "Brandpostur #13",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.069078,
+    "lng": -7.315609,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-14",
+    "nr": "14",
+    "name": "Brandpostur #14",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0701429,
+    "lng": -7.3070851,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-15",
+    "nr": "15",
+    "name": "Brandpostur #15",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0705523,
+    "lng": -7.3049604,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-16",
+    "nr": "16",
+    "name": "Brandpostur #16",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0700255,
+    "lng": -7.3033566,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-17",
+    "nr": "17",
+    "name": "Brandpostur #17",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0701409,
+    "lng": -7.3261125,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-18",
+    "nr": "18",
+    "name": "Brandpostur #18",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0711683,
+    "lng": -7.328388,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-19",
+    "nr": "19",
+    "name": "Brandpostur #19",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0706774,
+    "lng": -7.3018063,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-20",
+    "nr": "20",
+    "name": "Brandpostur #20",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0741892,
+    "lng": -7.3044413,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-21",
+    "nr": "21",
+    "name": "Brandpostur #21",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0741769,
+    "lng": -7.3044307,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-22",
+    "nr": "22",
+    "name": "Brandpostur #22",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0716903,
+    "lng": -7.3013123,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-23",
+    "nr": "23",
+    "name": "Brandpostur #23",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0712179,
+    "lng": -7.3034088,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-24",
+    "nr": "24",
+    "name": "Brandpostur #24",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0719502,
+    "lng": -7.3071303,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-25",
+    "nr": "25",
+    "name": "Brandpostur #25",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0714221,
+    "lng": -7.3074898,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-26",
+    "nr": "26",
+    "name": "Brandpostur #26",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0712428,
+    "lng": -7.3068347,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-27",
+    "nr": "27",
+    "name": "Brandpostur #27",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0736836,
+    "lng": -7.3102092,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-28",
+    "nr": "28",
+    "name": "Brandpostur #28",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0736315,
+    "lng": -7.3137899,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-29",
+    "nr": "29",
+    "name": "Brandpostur #29",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0869009,
+    "lng": -7.3685902,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-30",
+    "nr": "30",
+    "name": "Brandpostur #30",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.1105174,
+    "lng": -7.4387014,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-31",
+    "nr": "31",
+    "name": "Brandpostur #31",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0731595,
+    "lng": -7.308525,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-32",
+    "nr": "32",
+    "name": "Brandpostur #32",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0719477,
+    "lng": -7.3099016,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-33",
+    "nr": "33",
+    "name": "Brandpostur #33",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0743125,
+    "lng": -7.3145462,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-34",
+    "nr": "34",
+    "name": "Brandpostur #34",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0730862,
+    "lng": -7.3071666,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-35",
+    "nr": "35",
+    "name": "Brandpostur #35",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0858256,
+    "lng": -7.3688501,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-36",
+    "nr": "36",
+    "name": "Brandpostur #36",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0672675,
+    "lng": -7.2773301,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-37",
+    "nr": "37",
+    "name": "Brandpostur #37",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0677324,
+    "lng": -7.2753847,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-38",
+    "nr": "38",
+    "name": "Brandpostur #38",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0684745,
+    "lng": -7.2789637,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-39",
+    "nr": "39",
+    "name": "Brandpostur #39",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0678751,
+    "lng": -7.2809629,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-40",
+    "nr": "40",
+    "name": "Brandpostur #40",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0676087,
+    "lng": -7.279375,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-41",
+    "nr": "41",
+    "name": "Brandpostur #41",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0702582,
+    "lng": -7.2806326,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-42",
+    "nr": "42",
+    "name": "Brandpostur #42",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0701441,
+    "lng": -7.2830581,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  },
+  {
+    "id": "SRV-43",
+    "nr": "43",
+    "name": "Brandpostur #43",
+    "kommuna": "Sørvágs Kommuna",
+    "lat": 62.0707439,
+    "lng": -7.3109799,
+    "type": "HYDRANT",
+    "flow": "Brandpostur",
+    "note": ""
+  }
+];
 
     // =========================================================================
     // 4. APPLIKATIONSTILSTAND
     // =========================================================================
     const STORAGE_KEYS = {
-      HYDRANTS: "slokk_brandpostar_v4",
-      PATHS: "slokk_gotur_v4",
-      KOMMUNA: "slokk_kommuna_v4",
-      SHOW_ALL_PATHS: "slokk_show_all_paths_v4",
-      CLOUD_CFG: "slokk_cloud_cfg_v4"
+      HYDRANTS: "slokk_brandpostar_mymaps_v5",
+      PATHS: "slokk_gotur_v5",
+      REPORTS: "slokk_status_reports_v5",
+      KOMMUNA: "slokk_kommuna_v5",
+      SHOW_ALL_PATHS: "slokk_show_all_paths_v5",
+      CLOUD_CFG: "slokk_cloud_cfg_v5",
+      PIN_CODE: "slokk_pin_code_v5"
     };
 
     let state = {
       selectedKommuna: localStorage.getItem(STORAGE_KEYS.KOMMUNA) || "Sørvágs Kommuna",
       hydrants: [],
       learnedPaths: [],
-      userLat: 62.0705,
+      statusReports: {},
+      pendingReportPhoto: "",
+      userLat: 62.0695,
       userLng: -7.3085,
       userLocationLabel: "Sørvágur (Vald staðseting)",
       gpsLive: false,
-      travelMode: "car",       // 'car' | 'walk'
-      routeStage: "hidden",    // 'hidden' | 'nearest' | 'alternatives'
+      travelMode: "car",
+      routeStage: "hidden",
       showAllHydrants: false,
       showAllLearnedPaths: localStorage.getItem(STORAGE_KEYS.SHOW_ALL_PATHS) === "true",
       pickOnMapActive: false,
+      addHydrantActive: false,
+      pendingNewHydrantLatLng: null,
       drawingActive: false,
       drawPoints: [],
       computedTop4: [],
-      selectedHydrantId: null
+      selectedHydrantId: null,
+      pinUnlocked: false
     };
 
+    let pendingPinCallback = null;
     let map = null;
     let userMarker = null;
     let hydrantsLayer = null;
     let routesLayer = null;
     let pathsLayer = null;
     let drawLayer = null;
-    let watchId = null;
     let addressSearchTimer = null;
 
     // =========================================================================
-    // 5. INITIALISERING & DATA-INDLÆSNING
+    // 5. PIN-BESKYTTELSE AF MENU, BRANDPOST-REDIGERING & GYDER/STIER
+    // =========================================================================
+    function getStoredPin() {
+      return localStorage.getItem(STORAGE_KEYS.PIN_CODE) || DEFAULT_PIN_CODE;
+    }
+
+    function requirePin(callback) {
+      if (state.pinUnlocked) {
+        callback();
+        return;
+      }
+      pendingPinCallback = callback;
+      const modal = document.getElementById("pinGateModal");
+      const inp = document.getElementById("pinGateInput");
+      const err = document.getElementById("pinGateError");
+      if (err) err.classList.add("hidden");
+      if (inp) inp.value = "";
+      if (modal) modal.classList.remove("hidden");
+      setTimeout(() => { if (inp) inp.focus(); }, 60);
+    }
+
+    function submitPinGate(e) {
+      if (e) e.preventDefault();
+      const inp = document.getElementById("pinGateInput");
+      const err = document.getElementById("pinGateError");
+      const entered = (inp ? inp.value : "").trim();
+      if (entered === getStoredPin()) {
+        state.pinUnlocked = true;
+        updateLockBadges();
+        document.getElementById("pinGateModal").classList.add("hidden");
+        const cb = pendingPinCallback;
+        pendingPinCallback = null;
+        if (typeof cb === "function") cb();
+      } else {
+        if (err) err.classList.remove("hidden");
+        if (inp) {
+          inp.value = "";
+          inp.focus();
+        }
+      }
+    }
+
+    function closePinModal() {
+      pendingPinCallback = null;
+      document.getElementById("pinGateModal").classList.add("hidden");
+    }
+
+    function lockSessionNow() {
+      state.pinUnlocked = false;
+      updateLockBadges();
+      closeSideDrawer();
+      showToast("Valmynd og rættingar læst við PIN");
+    }
+
+    function updateLockBadges() {
+      const badge = document.getElementById("drawerLockBadge");
+      if (badge) {
+        badge.textContent = state.pinUnlocked ? "🔓" : "🔒";
+      }
+    }
+
+    function requestPinAndOpenDrawer() {
+      requirePin(() => openSideDrawer());
+    }
+
+    function handleToggleShowAllPathsPin(checkboxEl) {
+      const desired = checkboxEl.checked;
+      if (!state.pinUnlocked) {
+        checkboxEl.checked = !desired;
+        requirePin(() => {
+          checkboxEl.checked = desired;
+          toggleShowAllLearnedPaths(desired);
+        });
+        return;
+      }
+      toggleShowAllLearnedPaths(desired);
+    }
+
+    function updateAppPinCode() {
+      const inp = document.getElementById("newPinSettingInput");
+      const val = (inp ? inp.value : "").trim();
+      if (!val || val.length < 4) {
+        showToast("PIN-kotan skal vera í minsta lagi 4 tøl");
+        return;
+      }
+      localStorage.setItem(STORAGE_KEYS.PIN_CODE, val);
+      inp.value = "";
+      showToast("Nýggj PIN-kota goymd");
+    }
+
+    // =========================================================================
+    // 6. INITIALISERING & DATA-INDLÆSNING
     // =========================================================================
     function initApp() {
       injectDynamicPwaManifest();
@@ -963,9 +1631,7 @@
         const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
         const linkEl = document.getElementById("pwaManifestLink");
         if (linkEl) linkEl.href = URL.createObjectURL(blob);
-      } catch (e) {
-        console.warn("Manifest fejl:", e);
-      }
+      } catch (e) {}
     }
 
     function loadStoredData() {
@@ -989,8 +1655,19 @@
         state.learnedPaths = [];
       }
 
+      try {
+        const rawR = localStorage.getItem(STORAGE_KEYS.REPORTS);
+        state.statusReports = rawR ? JSON.parse(rawR) : {};
+      } catch (e) {
+        state.statusReports = {};
+      }
+
       const toggleEl = document.getElementById("toggleShowAllPaths");
       if (toggleEl) toggleEl.checked = state.showAllLearnedPaths;
+    }
+
+    function getHydrantReport(hydrantId) {
+      return state.statusReports[hydrantId] || { status: "OK", note: "", photo: "", updatedAt: "" };
     }
 
     function populateKommunaSelect() {
@@ -1024,7 +1701,7 @@
     }
 
     // =========================================================================
-    // 6. LEAFLET SATELLITKORT MED ROBUST INDLÆSNING & FALLBACK
+    // 7. LEAFLET SATELLITKORT MED ROBUST INDLÆSNING & FALLBACK
     // =========================================================================
     function initLeafletMapWithRetry(attempt) {
       if (typeof window.L === "undefined") {
@@ -1075,7 +1752,6 @@
         drawLayer = L.layerGroup().addTo(map);
 
         updateUserMarkerOnMap(false);
-
         map.on("click", handleMapClick);
 
         setTimeout(() => { if (map) map.invalidateSize(); }, 150);
@@ -1120,6 +1796,13 @@
       if (!e || !e.latlng) return;
       const { lat, lng } = e.latlng;
 
+      if (state.addHydrantActive) {
+        state.pendingNewHydrantLatLng = [lat, lng];
+        cancelAddHydrantMode();
+        openNewHydrantModal(lat, lng);
+        return;
+      }
+
       if (state.drawingActive) {
         state.drawPoints.push([lat, lng]);
         renderDrawingPreview();
@@ -1139,7 +1822,109 @@
     }
 
     // =========================================================================
-    // 7. BEREGNING AF AFSTAND I METER (OSRM + EGNE INDLÆRTE GYDER)
+    // 8. TILFØJ OG FJERN BRANDPOSTER DIREKTE I APPEN (PIN-BESKYTTET)
+    // =========================================================================
+    function startAddHydrantMode() {
+      requirePin(() => {
+        state.addHydrantActive = true;
+        togglePickOnMapMode(false);
+        document.getElementById("addHydrantBanner").classList.remove("hidden");
+        const mapEl = document.getElementById("map");
+        if (mapEl) mapEl.style.cursor = "crosshair";
+      });
+    }
+
+    function cancelAddHydrantMode() {
+      state.addHydrantActive = false;
+      document.getElementById("addHydrantBanner").classList.add("hidden");
+      const mapEl = document.getElementById("map");
+      if (mapEl) mapEl.style.cursor = "";
+    }
+
+    function openNewHydrantModal(lat, lng) {
+      const nextNr = state.hydrants.length + 1;
+      document.getElementById("newHydrantCoordsText").textContent = `${lat.toFixed(6)}°N ${Math.abs(lng).toFixed(6)}°W`;
+      document.getElementById("newHydrantNr").value = String(nextNr);
+      document.getElementById("newHydrantName").value = `Brandpostur #${nextNr}`;
+      document.getElementById("newHydrantNote").value = "";
+      document.getElementById("newHydrantModal").classList.remove("hidden");
+    }
+
+    function saveNewHydrant() {
+      if (!state.pendingNewHydrantLatLng) return;
+      const [lat, lng] = state.pendingNewHydrantLatLng;
+      const nr = document.getElementById("newHydrantNr").value.trim() || String(state.hydrants.length + 1);
+      const name = document.getElementById("newHydrantName").value.trim() || `Brandpostur #${nr}`;
+      const type = document.getElementById("newHydrantType").value || "HYDRANT";
+      const note = document.getElementById("newHydrantNote").value.trim();
+      const targetKommuna = state.selectedKommuna === "ALL" ? "Sørvágs Kommuna" : state.selectedKommuna;
+
+      const newObj = {
+        id: "USR-" + Date.now(),
+        nr,
+        name,
+        kommuna: targetKommuna,
+        lat: Number(lat.toFixed(7)),
+        lng: Number(lng.toFixed(7)),
+        type,
+        flow: type === "TANK" ? "Vatntangi" : "Brandpostur",
+        note
+      };
+
+      state.hydrants.push(newObj);
+      localStorage.setItem(STORAGE_KEYS.HYDRANTS, JSON.stringify(state.hydrants));
+      state.pendingNewHydrantLatLng = null;
+      closeModal("newHydrantModal");
+      recomputeAndRender(false);
+      showHydrantDetails(newObj.id);
+      showToast(`Brandpostur #${nr} lagdur afturat`);
+    }
+
+    function deleteHydrantById(id) {
+      if (!id) return;
+      const h = state.hydrants.find(x => x.id === id);
+      if (!h) return;
+      if (!confirm(`Vilt tú strika "${h.name}" (Nr. ${h.nr})?`)) return;
+
+      state.hydrants = state.hydrants.filter(x => x.id !== id);
+      delete state.statusReports[id];
+      localStorage.setItem(STORAGE_KEYS.HYDRANTS, JSON.stringify(state.hydrants));
+      localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(state.statusReports));
+
+      if (state.selectedHydrantId === id) {
+        state.selectedHydrantId = null;
+        document.getElementById("selectedDetailCard").classList.add("hidden");
+      }
+      recomputeAndRender(false);
+      showToast(`Brandpostur strikaður`);
+    }
+
+    function openManageHydrantsModal() {
+      requirePin(() => {
+        const listEl = document.getElementById("manageHydrantsList");
+        const list = getFilteredHydrants();
+        if (list.length === 0) {
+          listEl.innerHTML = `<div class="text-center text-xs text-slate-400 py-6">Ongir brandpostar í hesari kommununi.</div>`;
+        } else {
+          listEl.innerHTML = list.map(h => `
+            <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-extrabold text-xs text-white truncate">Nr. ${escapeHtml(h.nr)} – ${escapeHtml(h.name)}</div>
+                <div class="font-mono-tabular text-[10px] text-slate-400">${h.lat.toFixed(5)}°N ${Math.abs(h.lng).toFixed(5)}°W</div>
+              </div>
+              <button type="button" onclick="deleteHydrantById('${h.id}'); openManageHydrantsModal();"
+                class="px-2.5 py-1.5 rounded-lg bg-red-950 hover:bg-red-900 text-red-200 border border-red-800 text-xs font-bold shrink-0">
+                Strika
+              </button>
+            </div>
+          `).join("");
+        }
+        document.getElementById("manageHydrantsModal").classList.remove("hidden");
+      });
+    }
+
+    // =========================================================================
+    // 9. BEREGNING AF AFSTAND I METER (OSRM + INDLÆRTE GYDER + DRIFTSTATUS)
     // =========================================================================
     function haversineMeters(lat1, lon1, lat2, lon2) {
       const R = 6371000;
@@ -1170,12 +1955,10 @@
         const last = p.points[p.points.length - 1];
         const pLen = pathLengthMeters(p.points);
 
-        // Retning A -> B
         const d1A = haversineMeters(startLat, startLng, first[0], first[1]);
         const d2A = haversineMeters(last[0], last[1], endLat, endLng);
         const totalA = d1A + pLen + d2A;
 
-        // Retning B -> A
         const d1B = haversineMeters(startLat, startLng, last[0], last[1]);
         const d2B = haversineMeters(first[0], first[1], endLat, endLng);
         const totalB = d1B + pLen + d2B;
@@ -1205,11 +1988,21 @@
       return best;
     }
 
+    function compareHydrantPriorityAndDistance(a, b) {
+      const rankWeight = { OK: 0, LOW_PRIORITY: 1, OUT_OF_SERVICE: 2 };
+      const wa = rankWeight[a.report.status] ?? 0;
+      const wb = rankWeight[b.report.status] ?? 0;
+      if (wa !== wb) return wa - wb;
+      return a.routeMeters - b.routeMeters;
+    }
+
     async function recomputeAndRender(autoZoom) {
-      const list = getFilteredHydrants();
+      const allInKommuna = getFilteredHydrants();
       syncUiLabels();
 
-      if (list.length === 0) {
+      const operationalList = allInKommuna.filter(h => getHydrantReport(h.id).status !== "OUT_OF_SERVICE");
+
+      if (operationalList.length === 0) {
         state.computedTop4 = [];
         renderNearestCards();
         renderMapLayers(autoZoom);
@@ -1219,10 +2012,10 @@
       const ind = document.getElementById("routingIndicator");
       if (ind) ind.classList.remove("hidden");
 
-      // Find op til 18 nærmeste kandidater i luftlinje
-      const candidates = list
+      const candidates = operationalList
         .map(h => ({
           ...h,
+          report: getHydrantReport(h.id),
           airMeters: Math.round(haversineMeters(state.userLat, state.userLng, h.lat, h.lng))
         }))
         .sort((a, b) => a.airMeters - b.airMeters)
@@ -1266,11 +2059,10 @@
           usedShortcut: useShortcut ? shortcut : null,
           routeCoords: useShortcut ? shortcut.coords : [[state.userLat, state.userLng], [c.lat, c.lng]]
         };
-      }).sort((a, b) => a.routeMeters - b.routeMeters);
+      }).sort(compareHydrantPriorityAndDistance);
 
       const top4 = ranked.slice(0, 4);
 
-      // Hent nøjagtige rutegeometrier fra OSRM for de 4 korteste (hvis ikke genvej bruges)
       await Promise.all(top4.map(async (item) => {
         if (item.usedShortcut) return;
         try {
@@ -1291,12 +2083,10 @@
               }
             }
           }
-        } catch (e) {
-          // Behold fallback-linje
-        }
+        } catch (e) {}
       }));
 
-      top4.sort((a, b) => a.routeMeters - b.routeMeters);
+      top4.sort(compareHydrantPriorityAndDistance);
       state.computedTop4 = top4;
 
       if (ind) ind.classList.add("hidden");
@@ -1305,7 +2095,7 @@
     }
 
     // =========================================================================
-    // 8. RENDERING AF KORTLAG (3-TRINS RUTE-LOGIK & GØTUR)
+    // 10. RENDERING AF KORTLAG (3-TRINS RUTE-LOGIK, STATUS-IKONER & GØTUR)
     // =========================================================================
     function renderMapLayers(autoZoom) {
       if (!map || !hydrantsLayer || !routesLayer || !pathsLayer) return;
@@ -1315,9 +2105,8 @@
       pathsLayer.clearLayers();
 
       const allFiltered = getFilteredHydrants();
-      const top4Ids = new Set(state.computedTop4.map(h => h.id));
 
-      // 1. Indlærte gyder: vis kun alle hvis togglen er slået til, eller hvis de indgår i en synlig rute
+      // 1. Indlærte gyder
       const activeShortcutIds = new Set();
       if (state.routeStage === "nearest" && state.computedTop4[0]?.usedShortcut) {
         activeShortcutIds.add(state.computedTop4[0].usedShortcut.pathId);
@@ -1339,10 +2128,7 @@
         }
       });
 
-      // 2. Ruter på kortet efter 3-trins tilstand:
-      //    'hidden'       => Ingen linje tegnet som standard
-      //    'nearest'      => Kun rute til #1
-      //    'alternatives' => Ruter til #1, #2, #3 og #4
+      // 2. Ruter efter 3-trins tilstand
       const boundsPoints = [[state.userLat, state.userLng]];
 
       if (state.routeStage === "nearest" && state.computedTop4[0]) {
@@ -1354,7 +2140,6 @@
         }).addTo(routesLayer);
         first.routeCoords.forEach(pt => boundsPoints.push(pt));
       } else if (state.routeStage === "alternatives") {
-        // Tegn #2-#4 først så #1 ligger øverst
         for (let i = state.computedTop4.length - 1; i >= 0; i--) {
           const item = state.computedTop4[i];
           const isFirst = i === 0;
@@ -1368,21 +2153,44 @@
         }
       }
 
-      // 3. Brandpost-markører
+      // 3. Brandpost-markører (udelukkende fra dine 43 + egne tilføjelser)
       allFiltered.forEach(h => {
+        const rep = getHydrantReport(h.id);
         const rankIdx = state.computedTop4.findIndex(t => t.id === h.id);
         const isTop4 = rankIdx !== -1;
 
-        if (!state.showAllHydrants && !isTop4) return;
+        if (!state.showAllHydrants && !isTop4 && rep.status === "OK") return;
 
         let markerHtml = "";
-        if (isTop4) {
+        let size = [20, 20];
+        let anchor = [10, 10];
+
+        if (rep.status === "OUT_OF_SERVICE") {
+          size = [24, 24];
+          anchor = [12, 12];
+          markerHtml = `
+            <div style="width:24px;height:24px;border-radius:9999px;background:#334155;border:2px solid #ef4444;color:#fca5a5;font-weight:900;font-size:11px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.85);">
+              ✕
+            </div>
+          `;
+        } else if (isTop4) {
+          size = [30, 30];
+          anchor = [15, 15];
           const rankNum = rankIdx + 1;
-          const bg = rankNum === 1 ? "#dc2626" : "#0f172a";
-          const border = rankNum === 1 ? "#fef08a" : "#38bdf8";
+          const isLowPrio = rep.status === "LOW_PRIORITY";
+          const bg = isLowPrio ? "#b45309" : (rankNum === 1 ? "#dc2626" : "#0f172a");
+          const border = isLowPrio ? "#fde047" : (rankNum === 1 ? "#fef08a" : "#38bdf8");
           markerHtml = `
             <div style="width:30px;height:30px;border-radius:9999px;background:${bg};border:2.5px solid ${border};color:#ffffff;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.85);">
               ${rankNum}
+            </div>
+          `;
+        } else if (rep.status === "LOW_PRIORITY") {
+          size = [22, 22];
+          anchor = [11, 11];
+          markerHtml = `
+            <div style="width:22px;height:22px;border-radius:9999px;background:#d97706;border:2px solid #fef08a;color:#0f172a;font-weight:900;font-size:11px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.85);">
+              !
             </div>
           `;
         } else {
@@ -1397,8 +2205,8 @@
         const icon = L.divIcon({
           html: markerHtml,
           className: "",
-          iconSize: isTop4 ? [30, 30] : [20, 20],
-          iconAnchor: isTop4 ? [15, 15] : [10, 10]
+          iconSize: size,
+          iconAnchor: anchor
         });
 
         const m = L.marker([h.lat, h.lng], { icon }).addTo(hydrantsLayer);
@@ -1419,7 +2227,7 @@
       if (state.computedTop4.length === 0) {
         container.innerHTML = `
           <div class="p-4 rounded-2xl bg-[#0f172a] border border-slate-800 text-center text-xs text-slate-400">
-            Eingin brandpostur skrásettur í hesari kommununi enn. Trýst á <strong>☰ → Innles / Dagføring</strong> fyri at leggja postar inn.
+            Eingin virkin brandpostur funnin í hesari kommununi.
           </div>
         `;
         return;
@@ -1428,8 +2236,15 @@
       container.innerHTML = state.computedTop4.map((item, index) => {
         const rank = index + 1;
         const isFirst = rank === 1;
-        const cardBorder = isFirst ? "border-[#dc2626] ring-1 ring-red-500/40" : "border-slate-800 hover:border-slate-700";
-        const badgeBg = isFirst ? "bg-[#dc2626] text-white" : "bg-slate-800 text-slate-200 border border-slate-700";
+        const rep = item.report || getHydrantReport(item.id);
+        const isLowPrio = rep.status === "LOW_PRIORITY";
+
+        const cardBorder = isLowPrio
+          ? "border-amber-500/70"
+          : (isFirst ? "border-[#dc2626] ring-1 ring-red-500/40" : "border-slate-800 hover:border-slate-700");
+        const badgeBg = isLowPrio
+          ? "bg-amber-500 text-slate-950"
+          : (isFirst ? "bg-[#dc2626] text-white" : "bg-slate-800 text-slate-200 border border-slate-700");
 
         return `
           <div onclick="showHydrantDetails('${item.id}')"
@@ -1439,13 +2254,17 @@
                 #${rank}
               </div>
               <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  ${isFirst ? `<span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40">STYTST</span>` : ""}
-                  ${item.usedShortcut ? `<span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">GØTA</span>` : ""}
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${isFirst && !isLowPrio ? `<span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40">STYTST</span>` : ""}
+                  ${isLowPrio ? `<span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">⚠️ LÆGRI RAÐFESTING</span>` : ""}
+                  ${item.usedShortcut ? `<span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/40">GØTA</span>` : ""}
+                  ${rep.photo ? `<span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">📷</span>` : ""}
                   <span class="font-mono-tabular text-[11px] font-bold text-slate-400">Nr. ${item.nr}</span>
                 </div>
                 <div class="font-extrabold text-sm text-white truncate mt-0.5">${escapeHtml(item.name)}</div>
-                <div class="text-[11px] text-slate-400 truncate">${escapeHtml(item.note || item.kommuna)}</div>
+                <div class="text-[11px] text-slate-400 truncate">
+                  ${rep.note ? escapeHtml(rep.note) : escapeHtml(item.note || item.kommuna)}
+                </div>
               </div>
             </div>
 
@@ -1467,6 +2286,7 @@
       if (!h) return;
       state.selectedHydrantId = id;
 
+      const rep = getHydrantReport(id);
       const computed = state.computedTop4.find(x => x.id === id);
       const airM = computed ? computed.airMeters : Math.round(haversineMeters(state.userLat, state.userLng, h.lat, h.lng));
       const routeM = computed ? computed.routeMeters : Math.round(airM * 1.25);
@@ -1476,9 +2296,59 @@
       document.getElementById("detailSubtitle").textContent = `${h.kommuna}${h.note ? " · " + h.note : ""}`;
       document.getElementById("detailRouteDist").textContent = `${routeM} m`;
       document.getElementById("detailAirDist").textContent = `${airM} m`;
-      document.getElementById("detailFlow").textContent = h.flow || "—";
+      document.getElementById("detailFlow").textContent = h.type === "TANK" ? "Vatntangi" : "Brandpostur";
       document.getElementById("detailCoords").textContent = `${h.lat.toFixed(5)}°N ${Math.abs(h.lng).toFixed(5)}°W`;
       document.getElementById("detailGoogleMapsBtn").href = `https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}`;
+
+      const statusBadge = document.getElementById("detailStatusBadge");
+      const issueAlert = document.getElementById("detailIssueAlert");
+      const issueHeadline = document.getElementById("detailIssueHeadline");
+      const issueTimestamp = document.getElementById("detailIssueTimestamp");
+      const issueDesc = document.getElementById("detailIssueDescription");
+      const issuePhoto = document.getElementById("detailIssuePhoto");
+      const prioHint = document.getElementById("detailPriorityHint");
+
+      if (rep.status === "OUT_OF_SERVICE") {
+        statusBadge.className = "inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-red-500/25 text-red-200 border border-red-500/60";
+        statusBadge.textContent = "🚫 Úr rakstri";
+        prioHint.textContent = "Útilokaður";
+      } else if (rep.status === "LOW_PRIORITY") {
+        statusBadge.className = "inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-400/60";
+        statusBadge.textContent = "⚠️ Lægri raðfesting";
+        prioHint.textContent = "Lægri raðfesting";
+      } else {
+        statusBadge.className = "inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+        statusBadge.textContent = "✓ Í rakstri";
+        prioHint.textContent = "";
+      }
+
+      if (rep.status !== "OK" || rep.note || rep.photo) {
+        issueAlert.classList.remove("hidden");
+        if (rep.status === "OUT_OF_SERVICE") {
+          issueAlert.className = "p-2.5 rounded-xl border border-red-500/50 bg-red-950/40 text-red-100 text-xs space-y-2";
+          issueHeadline.textContent = "🚫 Meldaður úr rakstri";
+        } else if (rep.status === "LOW_PRIORITY") {
+          issueAlert.className = "p-2.5 rounded-xl border border-amber-400/50 bg-amber-950/35 text-amber-100 text-xs space-y-2";
+          issueHeadline.textContent = "⚠️ Feilur / Mangul (Lægri raðfesting)";
+        } else {
+          issueAlert.className = "p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 text-slate-200 text-xs space-y-2";
+          issueHeadline.textContent = "📋 Viðmerking / Mynd";
+        }
+
+        issueTimestamp.textContent = rep.updatedAt || "";
+        issueDesc.textContent = rep.note || "";
+        issueDesc.classList.toggle("hidden", !rep.note);
+
+        if (rep.photo) {
+          issuePhoto.src = rep.photo;
+          issuePhoto.classList.remove("hidden");
+        } else {
+          issuePhoto.src = "";
+          issuePhoto.classList.add("hidden");
+        }
+      } else {
+        issueAlert.classList.add("hidden");
+      }
 
       const card = document.getElementById("selectedDetailCard");
       card.classList.remove("hidden");
@@ -1490,7 +2360,161 @@
     }
 
     // =========================================================================
-    // 9. INTERAKTION: 3-TRINS RUTEKNAP, GPS, ADRESSE-SØGNING & VEL Á KORTI
+    // 11. STATUSRAPPORTERING (BILLEDE + FEJL/MANGLER + UDE AF DRIFT / PRIORITET)
+    // =========================================================================
+    function openStatusReportModal() {
+      if (!state.selectedHydrantId) return;
+      const h = state.hydrants.find(x => x.id === state.selectedHydrantId);
+      if (!h) return;
+
+      const rep = getHydrantReport(h.id);
+      document.getElementById("reportModalHydrantTitle").textContent = `Nr. ${h.nr} – ${h.name} (${h.kommuna})`;
+
+      const radios = document.querySelectorAll('input[name="hydrantStatusRadio"]');
+      radios.forEach(r => { r.checked = r.value === rep.status; });
+
+      document.getElementById("reportIssueNoteInput").value = rep.note || "";
+      state.pendingReportPhoto = rep.photo || "";
+
+      const prevWrap = document.getElementById("reportPhotoPreviewWrap");
+      const prevImg = document.getElementById("reportPhotoPreviewImg");
+      const removeBtn = document.getElementById("btnRemoveReportPhoto");
+
+      if (state.pendingReportPhoto) {
+        prevImg.src = state.pendingReportPhoto;
+        prevWrap.classList.remove("hidden");
+        removeBtn.classList.remove("hidden");
+      } else {
+        prevImg.src = "";
+        prevWrap.classList.add("hidden");
+        removeBtn.classList.add("hidden");
+      }
+
+      document.getElementById("statusReportModal").classList.remove("hidden");
+    }
+
+    function handleReportPhotoSelected(inputEl) {
+      if (!inputEl || !inputEl.files || !inputEl.files[0]) return;
+      const file = inputEl.files[0];
+      const reader = new FileReader();
+
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 900;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.72);
+
+          state.pendingReportPhoto = compressedDataUrl;
+          document.getElementById("reportPhotoPreviewImg").src = compressedDataUrl;
+          document.getElementById("reportPhotoPreviewWrap").classList.remove("hidden");
+          document.getElementById("btnRemoveReportPhoto").classList.remove("hidden");
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearReportPhoto() {
+      state.pendingReportPhoto = "";
+      const inp = document.getElementById("reportPhotoInput");
+      if (inp) inp.value = "";
+      document.getElementById("reportPhotoPreviewImg").src = "";
+      document.getElementById("reportPhotoPreviewWrap").classList.add("hidden");
+      document.getElementById("btnRemoveReportPhoto").classList.add("hidden");
+    }
+
+    function saveStatusReport() {
+      const id = state.selectedHydrantId;
+      if (!id) return;
+
+      const selectedRadio = document.querySelector('input[name="hydrantStatusRadio"]:checked');
+      const statusVal = selectedRadio ? selectedRadio.value : "OK";
+      const noteVal = document.getElementById("reportIssueNoteInput").value.trim();
+
+      if (statusVal === "OK" && !noteVal && !state.pendingReportPhoto) {
+        delete state.statusReports[id];
+      } else {
+        const now = new Date();
+        const stamp = now.toLocaleDateString("fo-FO") + " " + now.toLocaleTimeString("fo-FO", { hour: "2-digit", minute: "2-digit" });
+        state.statusReports[id] = {
+          status: statusVal,
+          note: noteVal,
+          photo: state.pendingReportPhoto || "",
+          updatedAt: stamp
+        };
+      }
+
+      try {
+        localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(state.statusReports));
+      } catch (e) {
+        showToast("Myndin var ov stór til goymslu – royn uttan mynd");
+        return;
+      }
+
+      closeModal("statusReportModal");
+      recomputeAndRender(false);
+      showHydrantDetails(id);
+
+      const labelMap = {
+        OK: "Status sett til: Í rakstri",
+        LOW_PRIORITY: "Status sett til: Lægri raðfesting",
+        OUT_OF_SERVICE: "Brandpostur meldaður úr rakstri"
+      };
+      showToast(labelMap[statusVal] || "Statusfráboðan goymd");
+    }
+
+    function openIssuesOverviewModal() {
+      const listEl = document.getElementById("issuesOverviewList");
+      const entries = Object.entries(state.statusReports);
+
+      if (entries.length === 0) {
+        listEl.innerHTML = `<div class="text-center text-xs text-slate-400 py-6">Ongir brandpostar eru skrásettir við feili ella úr rakstri.</div>`;
+      } else {
+        listEl.innerHTML = entries.map(([hydrantId, rep]) => {
+          const h = state.hydrants.find(x => x.id === hydrantId);
+          if (!h) return "";
+          const badge = rep.status === "OUT_OF_SERVICE"
+            ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40">🚫 Úr rakstri</span>`
+            : (rep.status === "LOW_PRIORITY"
+              ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">⚠️ Lægri raðfesting</span>`
+              : `<span class="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300">📋 Viðmerking</span>`);
+
+          return `
+            <div onclick="closeModal('issuesOverviewModal'); showHydrantDetails('${h.id}');"
+              class="p-3 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-600 cursor-pointer space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                ${badge}
+                <span class="font-mono-tabular text-[10px] text-slate-400">${escapeHtml(rep.updatedAt)}</span>
+              </div>
+              <div class="font-extrabold text-xs text-white">Nr. ${escapeHtml(h.nr)} – ${escapeHtml(h.name)} (${escapeHtml(h.kommuna)})</div>
+              ${rep.note ? `<div class="text-xs text-slate-300">${escapeHtml(rep.note)}</div>` : ""}
+              ${rep.photo ? `<img src="${rep.photo}" alt="Mynd" class="w-full max-h-32 object-cover rounded-lg border border-slate-800 mt-1" />` : ""}
+            </div>
+          `;
+        }).join("");
+      }
+
+      document.getElementById("issuesOverviewModal").classList.remove("hidden");
+    }
+
+    // =========================================================================
+    // 12. INTERAKTION: 3-TRINS RUTEKNAP, GPS, ADRESSE-SØGNING & VEL Á KORTI
     // =========================================================================
     function cycleRouteDisplayStage() {
       if (state.routeStage === "hidden") {
@@ -1594,7 +2618,6 @@
       );
     }
 
-    // Låst kortmarkør med eksplicit "Vel á korti"-knap
     function togglePickOnMapMode(forceVal) {
       state.pickOnMapActive = typeof forceVal === "boolean" ? forceVal : !state.pickOnMapActive;
       const btn = document.getElementById("btnTogglePickOnMap");
@@ -1615,7 +2638,6 @@
       }
     }
 
-    // Kommune-afgrænset adressesøgning (🔍 Skriva bústað)
     function toggleAddressSearchBar() {
       const panel = document.getElementById("addressSearchPanel");
       if (!panel) return;
@@ -1683,7 +2705,6 @@
         const resp = await fetch(url, { headers: { "Accept-Language": "fo,da,en" } });
         const rawResults = await resp.json();
 
-        // Ekstra lokal koordinat-filtrering mod valgte kommunes ramme
         const filtered = (Array.isArray(rawResults) ? rawResults : []).filter(item => {
           const lat = parseFloat(item.lat);
           const lon = parseFloat(item.lon);
@@ -1699,7 +2720,7 @@
           return;
         }
 
-        resBox.innerHTML = filtered.map((item, idx) => {
+        resBox.innerHTML = filtered.map((item) => {
           const title = item.name || item.display_name.split(",")[0];
           const sub = item.display_name;
           return `
@@ -1733,14 +2754,16 @@
     }
 
     // =========================================================================
-    // 10. INDLÆRING AF SKJULTE GYDER / GENVEJE
+    // 13. INDLÆRING AF SKJULTE GYDER / GENVEJE (PIN-BESKYTTET)
     // =========================================================================
     function startDrawingMode() {
-      state.drawingActive = true;
-      state.drawPoints = [];
-      togglePickOnMapMode(false);
-      document.getElementById("drawingBanner").classList.remove("hidden");
-      renderDrawingPreview();
+      requirePin(() => {
+        state.drawingActive = true;
+        state.drawPoints = [];
+        togglePickOnMapMode(false);
+        document.getElementById("drawingBanner").classList.remove("hidden");
+        renderDrawingPreview();
+      });
     }
 
     function undoLastDrawPoint() {
@@ -1802,14 +2825,16 @@
     }
 
     function deleteLearnedPath(id) {
-      state.learnedPaths = state.learnedPaths.filter(p => p.id !== id);
-      localStorage.setItem(STORAGE_KEYS.PATHS, JSON.stringify(state.learnedPaths));
-      openPathsModal();
-      recomputeAndRender(false);
+      requirePin(() => {
+        state.learnedPaths = state.learnedPaths.filter(p => p.id !== id);
+        localStorage.setItem(STORAGE_KEYS.PATHS, JSON.stringify(state.learnedPaths));
+        openPathsModal();
+        recomputeAndRender(false);
+      });
     }
 
     // =========================================================================
-    // 11. DRAWER, KOMMUNESKIFT & MODALER
+    // 14. DRAWER, KOMMUNESKIFT & KML/CSV IMPORT-EKSPORT
     // =========================================================================
     function openSideDrawer() {
       syncUiLabels();
@@ -1847,12 +2872,17 @@
       const kObj = getKommunaObj(state.selectedKommuna);
       const filteredH = getFilteredHydrants();
       const filteredP = getFilteredLearnedPaths();
+      const issueCount = Object.keys(state.statusReports).length;
 
       document.getElementById("headerKommunaText").textContent = kObj.name;
       document.getElementById("mapLayerTitle").textContent = `Brandpostar í ${kObj.name}`;
       document.getElementById("hydrantCountBadge").textContent = `${filteredH.length} postar`;
       document.getElementById("drawerKommunaStatsValue").textContent = `${filteredH.length} postar · ${filteredP.length} gøtur`;
       document.getElementById("drawerPathCountBadge").textContent = `${filteredP.length}`;
+      const hydTag = document.getElementById("drawerHydrantCountTag");
+      if (hydTag) hydTag.textContent = `${filteredH.length}`;
+      const issueBadge = document.getElementById("drawerIssueCountBadge");
+      if (issueBadge) issueBadge.textContent = `${issueCount}`;
       document.getElementById("gpsStatusText").textContent = `${state.userLocationLabel} · Fylgisveinakort`;
       updateHeaderCoords();
       syncRouteStageButton();
@@ -1866,25 +2896,27 @@
     }
 
     function openPathsModal() {
-      const box = document.getElementById("pathsListContainer");
-      const list = getFilteredLearnedPaths();
-      if (list.length === 0) {
-        box.innerHTML = `<div class="text-center text-xs text-slate-400 py-6">Ongar gøtur innlærdar í hesari kommununi enn.</div>`;
-      } else {
-        box.innerHTML = list.map(p => `
-          <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-2">
-            <div>
-              <div class="font-extrabold text-xs text-white">${escapeHtml(p.name)}</div>
-              <div class="text-[11px] text-slate-400 font-mono-tabular">${p.lengthMeters || Math.round(pathLengthMeters(p.points))} m · ${p.kommuna}</div>
+      requirePin(() => {
+        const box = document.getElementById("pathsListContainer");
+        const list = getFilteredLearnedPaths();
+        if (list.length === 0) {
+          box.innerHTML = `<div class="text-center text-xs text-slate-400 py-6">Ongar gøtur innlærdar í hesari kommununi enn.</div>`;
+        } else {
+          box.innerHTML = list.map(p => `
+            <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-2">
+              <div>
+                <div class="font-extrabold text-xs text-white">${escapeHtml(p.name)}</div>
+                <div class="text-[11px] text-slate-400 font-mono-tabular">${p.lengthMeters || Math.round(pathLengthMeters(p.points))} m · ${p.kommuna}</div>
+              </div>
+              <button type="button" onclick="deleteLearnedPath('${p.id}')"
+                class="px-2.5 py-1.5 rounded-lg bg-red-950 hover:bg-red-900 text-red-200 border border-red-800 text-xs font-bold">
+                Strika
+              </button>
             </div>
-            <button type="button" onclick="deleteLearnedPath('${p.id}')"
-              class="px-2.5 py-1.5 rounded-lg bg-red-950 hover:bg-red-900 text-red-200 border border-red-800 text-xs font-bold">
-              Strika
-            </button>
-          </div>
-        `).join("");
-      }
-      document.getElementById("pathsModal").classList.remove("hidden");
+          `).join("");
+        }
+        document.getElementById("pathsModal").classList.remove("hidden");
+      });
     }
 
     function openImportModal() {
@@ -1914,46 +2946,100 @@
           const targetKommuna = state.selectedKommuna === "ALL" ? "Sørvágs Kommuna" : state.selectedKommuna;
           let added = 0;
 
-          if (text.trim().startsWith("{")) {
+          if (text.trim().startsWith("<")) {
+            // Parse KML fra Google My Maps
+            const parser = new DOMParser();
+            const xml = parser.parseFromString(text, "text/xml");
+            const placemarks = xml.querySelectorAll("Placemark");
+            placemarks.forEach((pm, idx) => {
+              const coordEl = pm.querySelector("Point coordinates");
+              if (coordEl) {
+                const parts = coordEl.textContent.trim().split(",");
+                const lng = parseFloat(parts[0]);
+                const lat = parseFloat(parts[1]);
+                if (!isNaN(lat) && !isNaN(lng)) {
+                  const nameEl = pm.querySelector("name");
+                  const descEl = pm.querySelector("description");
+                  const nr = String(state.hydrants.length + 1);
+                  state.hydrants.push({
+                    id: "KML-" + Date.now() + "-" + idx,
+                    nr,
+                    name: nameEl ? nameEl.textContent.trim() : `Brandpostur #${nr}`,
+                    kommuna: targetKommuna,
+                    lat,
+                    lng,
+                    type: "HYDRANT",
+                    flow: "Brandpostur",
+                    note: descEl ? descEl.textContent.trim() : ""
+                  });
+                  added++;
+                }
+              }
+            });
+          } else if (text.trim().startsWith("{")) {
             const geo = JSON.parse(text);
             (geo.features || []).forEach((f, idx) => {
               if (f.geometry && f.geometry.type === "Point") {
                 const [lng, lat] = f.geometry.coordinates;
                 const props = f.properties || {};
+                const nr = String(props.nr || props.id || state.hydrants.length + 1);
                 state.hydrants.push({
                   id: "IMP-" + Date.now() + "-" + idx,
-                  nr: String(props.nr || props.id || idx + 1),
-                  name: props.name || props.navn || `Brandpostur ${idx + 1}`,
+                  nr,
+                  name: props.name || props.navn || `Brandpostur #${nr}`,
                   kommuna: props.kommuna || targetKommuna,
                   lat: Number(lat),
                   lng: Number(lng),
                   type: (props.type || "").toUpperCase() === "TANK" ? "TANK" : "HYDRANT",
-                  flow: props.flow || "1200 L/min",
+                  flow: props.flow || "Brandpostur",
                   note: props.note || ""
                 });
                 added++;
               }
             });
           } else {
-            const lines = text.split(/
-?
-/).filter(l => l.trim());
+            // CSV (inkl. Google My Maps WKT CSV eksport: WKT,name,description)
+            const lines = text.split(/\r?\n/).filter(l => l.trim());
             lines.forEach((line, idx) => {
-              if (idx === 0 && /lat/i.test(line)) return;
+              if (idx === 0 && (/wkt|lat/i.test(line))) return;
+              const wktMatch = line.match(/POINT\s*\(\s*([-\d.]+)\s+([-\d.]+)\s*\)/i);
+              if (wktMatch) {
+                const lng = parseFloat(wktMatch[1]);
+                const lat = parseFloat(wktMatch[2]);
+                const afterWkt = line.replace(/"?POINT\s*\([^)]+\)"?\s*,?/i, "").split(",");
+                const nr = String(state.hydrants.length + 1);
+                const rawName = (afterWkt[0] || "").replace(/^"|"$/g, "").trim();
+                const rawDesc = (afterWkt[1] || "").replace(/^"|"$/g, "").trim();
+                state.hydrants.push({
+                  id: "CSV-" + Date.now() + "-" + idx,
+                  nr,
+                  name: rawName && rawName !== "Brandpostur" ? rawName : `Brandpostur #${nr}`,
+                  kommuna: targetKommuna,
+                  lat,
+                  lng,
+                  type: "HYDRANT",
+                  flow: "Brandpostur",
+                  note: rawDesc
+                });
+                added++;
+                return;
+              }
+
               const parts = line.split(/[;,]/).map(s => s.trim());
               if (parts.length >= 3) {
                 const lat = parseFloat(parts[1]);
                 const lng = parseFloat(parts[2]);
                 if (!isNaN(lat) && !isNaN(lng)) {
+                  const nr = String(state.hydrants.length + 1);
                   state.hydrants.push({
                     id: "CSV-" + Date.now() + "-" + idx,
-                    nr: String(idx),
-                    name: parts[0] || `Postur ${idx}`,
+                    nr,
+                    name: parts[0] || `Brandpostur #${nr}`,
                     kommuna: parts[3] || targetKommuna,
                     lat,
                     lng,
                     type: "HYDRANT",
-                    flow: parts[4] || "1200 L/min",
+                    flow: parts[4] || "Brandpostur",
                     note: parts[5] || ""
                   });
                   added++;
@@ -1973,8 +3059,35 @@
       reader.readAsText(fileInput.files[0]);
     }
 
+    function exportCurrentDataKml() {
+      const list = getFilteredHydrants();
+      const placemarks = list.map(h => `
+    <Placemark>
+      <name>${escapeXml(h.name)}</name>
+      <description>${escapeXml(h.note || "")}</description>
+      <Point>
+        <coordinates>${h.lng},${h.lat},0</coordinates>
+      </Point>
+    </Placemark>`).join("");
+
+      const kml = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Brandpostar – ${escapeXml(state.selectedKommuna)}</name>${placemarks}
+  </Document>
+</kml>`;
+
+      const blob = new Blob([kml], { type: "application/vnd.google-earth.kml+xml" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "brandpostar-mymaps.kml";
+      a.click();
+    }
+
     function exportCurrentDataJson() {
-      const blob = new Blob([JSON.stringify({ hydrants: state.hydrants, paths: state.learnedPaths }, null, 2)], { type: "application/json" });
+      const blob = new Blob([
+        JSON.stringify({ hydrants: state.hydrants, paths: state.learnedPaths, statusReports: state.statusReports }, null, 2)
+      ], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = "brandpostar-foroyar.json";
@@ -1982,12 +3095,12 @@
     }
 
     function resetToDefaultData() {
-      if (!confirm("Vilt tú nullstilla til standard brandpostar (43 í Sørvágs Kommunu)?")) return;
+      if (!confirm("Vilt tú nullstilla til upprunaligu 43 brandpostarnar úr tíni My Maps fílu?")) return;
       state.hydrants = [...DEFAULT_HYDRANTS];
       localStorage.setItem(STORAGE_KEYS.HYDRANTS, JSON.stringify(state.hydrants));
       closeModal("importModal");
       recomputeAndRender(true);
-      showToast("Nullstillað til standarddata");
+      showToast("Nullstillað til upprunaligu 43 brandpostarnar");
     }
 
     function saveCloudConfigFromModal() {
@@ -2024,8 +3137,17 @@
         .replace(/"/g, "&quot;");
     }
 
+    function escapeXml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&apos;");
+    }
+
     function escapeAttr(str) {
-      return String(str || "").replace(/'/g, "\'").replace(/"/g, "&quot;");
+      return String(str || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
     }
 
     window.addEventListener("DOMContentLoaded", initApp);
