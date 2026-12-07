@@ -1770,7 +1770,8 @@
               }
             });
           } else {
-            const lines = text.split(/?
+            const lines = text.split(/
+?
 /).filter(l => l.trim());
             lines.forEach((line, idx) => {
               if (idx === 0 && /lat/i.test(line)) return;
