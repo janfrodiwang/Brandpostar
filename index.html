@@ -38,6 +38,11 @@
     }
   </script>
 
+  <!-- Firebase Realtime Sync SDK (Compat v10) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
   <style>
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -105,10 +110,6 @@
       border-color: rgba(245, 158, 11, 0.85);
     }
   </style>
-  <!-- Firebase Realtime Sync SDK (Compat v10) -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
 <body class="min-h-screen flex flex-col select-none bg-[#0b1120] text-slate-100">
 
@@ -557,21 +558,23 @@
       </div>
     </section>
 
-    <!-- 4 STYTSTU BRANDPOSTAR (MÅLT I METER) -->
+    <!-- 4 STYTSTU BRANDPOSTAR (VISES KUN NÅR BRUGEREN TRYKKER PÅ KNAPPEN) -->
     <section class="px-3 pt-3.5 space-y-2.5">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="w-2.5 h-2.5 rounded-full bg-[#dc2626]"></span>
           <h2 class="font-black text-xs sm:text-sm uppercase tracking-wider text-slate-200">
-            4 STYTSTU BRANDPOSTAR (1–4)
+            NÆSTU BRANDPOSTAR (1–4)
           </h2>
         </div>
-        <span id="sortModeBadge" class="font-mono-tabular text-[10px] font-bold text-amber-300 bg-amber-500/10 border border-amber-400/30 px-2 py-0.5 rounded">
-          Stytst í metrum
-        </span>
+        <button id="btnToggleNearestList" type="button" onclick="toggleNearestCardsVisibility()"
+          class="px-3 py-1.5 rounded-xl bg-[#1e293b] hover:bg-slate-700 active:scale-95 text-amber-300 border border-slate-600 font-extrabold text-[11px] flex items-center gap-1.5 transition">
+          <span id="btnToggleNearestIcon">📍</span>
+          <span id="btnToggleNearestText">Vís nærmastu brandpostar</span>
+        </button>
       </div>
 
-      <div id="nearestCardsList" class="space-y-2.5"></div>
+      <div id="nearestCardsList" class="hidden space-y-2.5"></div>
     </section>
 
     <!-- INFO-KORT OM AKTIV BRANDPOST + STATUSRAPPORTERING + SLET (PIN) -->
@@ -947,7 +950,7 @@
 
   <script>
     // =========================================================================
-    // 1. VALGFRI INDBYGGET FIREBASE KONFIGURATION & STANDARD PIN (1120)
+    // 1. INDBYGGET FIREBASE KONFIGURATION & STANDARD PIN (1120)
     // =========================================================================
     const EMBEDDED_FIREBASE_CONFIG = {
       apiKey: "AIzaSyCtWTH91m0geH6V8MpX3G54eJ05w1o9jDo",
@@ -1500,6 +1503,7 @@
       gpsLive: false,
       travelMode: "car",
       routeStage: "hidden",
+      showNearestCards: false,
       showAllHydrants: false,
       showAllLearnedPaths: localStorage.getItem(STORAGE_KEYS.SHOW_ALL_PATHS) === "true",
       pickOnMapActive: false,
@@ -1620,6 +1624,7 @@
       loadStoredData();
       populateKommunaSelect();
       syncUiLabels();
+      syncNearestToggleButton();
       initLeafletMapWithRetry(0);
       initFirebaseLiveSync();
     }
@@ -2109,8 +2114,35 @@
     }
 
     // =========================================================================
-    // 10. RENDERING AF KORTLAG (3-TRINS RUTE-LOGIK, STATUS-IKONER & GØTUR)
+    // 10. RENDERING AF KORTLAG & NÆRMESTE LISTE (SKJULT INDTIL KNAPTRYK)
     // =========================================================================
+    function toggleNearestCardsVisibility() {
+      state.showNearestCards = !state.showNearestCards;
+      syncNearestToggleButton();
+      renderNearestCards();
+      renderMapLayers(false);
+    }
+
+    function syncNearestToggleButton() {
+      const listEl = document.getElementById("nearestCardsList");
+      const btn = document.getElementById("btnToggleNearestList");
+      const icon = document.getElementById("btnToggleNearestIcon");
+      const txt = document.getElementById("btnToggleNearestText");
+      if (!listEl || !btn || !icon || !txt) return;
+
+      if (state.showNearestCards) {
+        listEl.classList.remove("hidden");
+        btn.className = "px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 border border-amber-300 font-extrabold text-[11px] flex items-center gap-1.5 transition shadow";
+        icon.textContent = "🙈";
+        txt.textContent = "Fjal nærmastu";
+      } else {
+        listEl.classList.add("hidden");
+        btn.className = "px-3 py-1.5 rounded-xl bg-[#1e293b] hover:bg-slate-700 active:scale-95 text-amber-300 border border-slate-600 font-extrabold text-[11px] flex items-center gap-1.5 transition";
+        icon.textContent = "📍";
+        txt.textContent = "Vís nærmastu brandpostar";
+      }
+    }
+
     function renderMapLayers(autoZoom) {
       if (!map || !hydrantsLayer || !routesLayer || !pathsLayer) return;
 
@@ -2167,10 +2199,12 @@
         }
       }
 
-      // 3. Brandpost-markører (udelukkende fra dine 43 + egne tilføjelser)
+      // 3. Brandpost-markører (Top 4 fremhæves kun når brugeren har bedt om at få nærmeste vist eller rute er aktiv)
+      const highlightTop4OnMap = state.showNearestCards || state.routeStage !== "hidden";
+
       allFiltered.forEach(h => {
         const rep = getHydrantReport(h.id);
-        const rankIdx = state.computedTop4.findIndex(t => t.id === h.id);
+        const rankIdx = highlightTop4OnMap ? state.computedTop4.findIndex(t => t.id === h.id) : -1;
         const isTop4 = rankIdx !== -1;
 
         if (!state.showAllHydrants && !isTop4 && rep.status === "OK") return;
@@ -2237,6 +2271,14 @@
     function renderNearestCards() {
       const container = document.getElementById("nearestCardsList");
       if (!container) return;
+
+      if (!state.showNearestCards) {
+        container.classList.add("hidden");
+        container.innerHTML = "";
+        return;
+      }
+
+      container.classList.remove("hidden");
 
       if (state.computedTop4.length === 0) {
         container.innerHTML = `
@@ -2965,7 +3007,6 @@
           let added = 0;
 
           if (text.trim().startsWith("<")) {
-            // Parse KML fra Google My Maps
             const parser = new DOMParser();
             const xml = parser.parseFromString(text, "text/xml");
             const placemarks = xml.querySelectorAll("Placemark");
@@ -3016,7 +3057,6 @@
               }
             });
           } else {
-            // CSV (inkl. Google My Maps WKT CSV eksport: WKT,name,description)
             const lines = text.split(/\r?\n/).filter(l => l.trim());
             lines.forEach((line, idx) => {
               if (idx === 0 && (/wkt|lat/i.test(line))) return;
@@ -3171,7 +3211,6 @@
       return String(str || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
     }
 
-    
     // =========================================================================
     // 15. FIREBASE FIRESTORE REAL-TIME LIVE-SYNC (BRANDPOSTAR, GØTUR & STATUS)
     // =========================================================================
@@ -3246,19 +3285,16 @@
         }
         fbDb = firebase.firestore();
 
-        // Enable offline persistence if supported
         try {
           await fbDb.enablePersistence({ synchronizeTabs: true });
         } catch (err) {}
 
-        // Sign in anonymously so Firestore rules work seamlessly
         try {
           await firebase.auth().signInAnonymously();
         } catch (authErr) {
-          console.warn("Anonymous auth warning (continuing to Firestore):", authErr);
+          console.warn("Anonymous auth warning:", authErr);
         }
 
-        // Seed initial 43 hydrants if Firestore collection is empty
         const snap = await fbDb.collection("hydrants").limit(1).get();
         if (snap.empty && state.hydrants.length > 0) {
           const batch = fbDb.batch();
@@ -3269,7 +3305,6 @@
           await batch.commit();
         }
 
-        // 1. Live listener for all hydrants
         if (fbUnsubHydrants) fbUnsubHydrants();
         fbUnsubHydrants = fbDb.collection("hydrants").onSnapshot(
           (querySnap) => {
@@ -3294,7 +3329,6 @@
           }
         );
 
-        // 2. Live listener for learned paths / shortcuts
         if (fbUnsubPaths) fbUnsubPaths();
         fbUnsubPaths = fbDb.collection("learned_paths").onSnapshot(
           (querySnap) => {
@@ -3303,7 +3337,6 @@
               const d = doc.data();
               if (d && d.points) {
                 let pts = d.points;
-                // Convert Firestore object array [{lat,lng}] back to [[lat,lng]] if needed
                 if (Array.isArray(pts) && pts.length > 0 && !Array.isArray(pts[0]) && typeof pts[0] === "object") {
                   pts = pts.map(p => [p.lat, p.lng]);
                 }
@@ -3317,7 +3350,6 @@
           (err) => console.warn("Paths snapshot error:", err)
         );
 
-        // 3. Live listener for status reports (photos, faults, out-of-service)
         if (fbUnsubReports) fbUnsubReports();
         fbUnsubReports = fbDb.collection("status_reports").onSnapshot(
           (querySnap) => {
@@ -3363,7 +3395,6 @@
     async function cloudSaveLearnedPath(pathObj) {
       if (!fbDb) return;
       try {
-        // Firestore does not support nested arrays directly, so store points as [{lat, lng}]
         const serializable = {
           ...pathObj,
           points: pathObj.points.map(pt => ({ lat: pt[0], lng: pt[1] }))
