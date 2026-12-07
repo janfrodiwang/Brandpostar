@@ -276,6 +276,171 @@
           Dátur &amp; Skýggj
         </div>
 
+        <button onclick="closeSideDrawer(); openIssuesOverviewModal();"
+          class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
+          <span class="flex items-center gap-2">
+            <span class="text-amber-400">⚠️</span>
+            <span>Feilir &amp; Úr rakstri</span>
+          </span>
+          <span id="drawerIssueCountBadge" class="font-mono-tabular text-xs bg-red-500/20 text-red-300 border border-red-400/40 px-2 py-0.5 rounded font-extrabold">0</span>
+        </button>
+
+        <button onclick="closeSideDrawer(); openImportModal();"
+          class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-100">
+          <span class="text-sky-400">📥</span>
+          <span>Innles / Dagføring</span>
+        </button>
+
+        <button onclick="closeSideDrawer(); openCloudModal();"
+          class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
+          <span class="flex items-center gap-2">
+            <span>☁️</span>
+            <span>Skýggj (Live-sync &amp; PIN)</span>
+          </span>
+          <span id="drawerCloudStatusTag" class="font-mono-tabular text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">Lokal</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="p-3 bg-[#090e1a] border-t border-slate-800 text-[11px] text-slate-400 text-center">
+      Sløkkiliðið · Tilbúgving í Føroyum
+    </div>
+  </aside>
+
+  <!-- LIVE AUTO-OPDATERINGS TOAST -->
+  <div id="autoUpdateToast" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-[700] bg-emerald-950/95 text-emerald-100 border border-emerald-400 px-4 py-2 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 max-w-[92vw]">
+    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0"></span>
+    <span id="autoUpdateToastText">Dátur dagførdar</span>
+  </div>
+
+  <!-- HOVEDINDHOLD -->
+  <main class="flex-1 max-w-2xl w-full mx-auto flex flex-col pb-8">
+
+    <!-- KORTSEKTION (ALTID SATELLIT) -->
+    <section class="bg-[#0f172a] pb-3 shadow-xl border-b border-slate-800">
+      <div class="bg-[#1e293b]/95 text-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs border-b border-slate-800">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="routingIndicator" class="hidden font-mono-tabular text-[10px] bg-amber-500/20 text-amber-300 border border-amber-400/40 px-1.5 py-0.5 rounded animate-pulse shrink-0">
+            ROKNAR...
+          </span>
+          <span class="font-bold text-slate-200 truncate text-[11px]" id="mapLayerTitle">Brandpostar í Sørvágs Kommunu</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnToggleAddressSearch" type="button" onclick="toggleAddressSearchBar()"
+            class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 border border-slate-600 font-bold text-[11px] flex items-center gap-1 transition">
+            <span>🔍</span>
+            <span>Skriva bústað</span>
+          </button>
+
+          <button id="btnTogglePickOnMap" type="button" onclick="togglePickOnMapMode()"
+            class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-sky-300 border border-slate-600 font-bold text-[11px] flex items-center gap-1 transition">
+            <span>📍</span>
+            <span id="btnPickOnMapLabel">Vel á korti</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline adressesøgnings-panel (strengt begrænset til valgte kommune) -->
+      <div id="addressSearchPanel" class="hidden bg-[#090e1a] px-2.5 py-2 border-b border-slate-700 space-y-1.5 relative z-30">
+        <div class="flex items-center justify-between gap-2 px-1 text-[11px]">
+          <span class="font-bold text-amber-300 flex items-center gap-1 truncate">
+            <span>🔒</span>
+            <span id="addressSearchScopeLabel">Leitar bara í: Sørvágs Kommuna</span>
+          </span>
+          <button type="button" onclick="closeAddressSearchBar(); openSideDrawer();"
+            class="text-[10px] font-bold text-sky-300 hover:text-sky-200 underline shrink-0">
+            Broyt kommunu (☰)
+          </button>
+        </div>
+        <div class="flex -w-xs bg-[#0f172a] text-white shadow-2xl border-r-2 border-[#dc2626] transform -translate-x-full transition-transform duration-200 ease-out flex flex-col">
+    <div class="px-4 py-3.5 bg-[#090e1a] border-b border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-[#dc2626] flex items-center justify-center text-white font-black shadow">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.8 8 11.3 4.6-1.5 8-6.2 8-11.3V5.5L12 2z" />
+          </svg>
+        </div>
+        <div>
+          <div class="font-black text-sm tracking-wide uppercase">Tilbúgvingarvalmynd</div>
+          <div class="text-[11px] text-slate-400">Allar 29 kommunur í Føroyum</div>
+        </div>
+      </div>
+      <button onclick="closeSideDrawer()" aria-label="Lat valmynd aftur"
+        class="w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center border border-slate-700">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="p-4 space-y-5 overflow-y-auto flex-1">
+      <!-- 1. Kommuna-vælger -->
+      <div class="space-y-2">
+        <label for="kommunaSelect" class="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-amber-400">
+          <span>Vel Kommunu (29)</span>
+          <span class="text-[10px] font-mono-tabular text-slate-400">Føroyar</span>
+        </label>
+        <div class="relative">
+          <select id="kommunaSelect" onchange="handleKommunaChange(this.value)"
+            class="w-full h-11 pl-3 pr-9 rounded-xl bg-[#1e293b] hover:bg-slate-800 text-white font-extrabold text-sm border border-slate-600 appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-red-500">
+          </select>
+          <div class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-300">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+        </div>
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-[11px] text-slate-300 flex items-center justify-between">
+          <span>Skrásett í kommununi:</span>
+          <span id="drawerKommunaStatsValue" class="font-mono-tabular font-bold text-white">43 postar · 0 gøtur</span>
+        </div>
+      </div>
+
+      <!-- 2. Gøtur og genvegar -->
+      <div class="space-y-2 pt-3 border-t border-slate-800">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+          Gøtur og genvegar
+        </div>
+
+        <button onclick="closeSideDrawer(); startDrawingMode();"
+          class="w-full py-3 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm shadow-lg flex items-center justify-between">
+          <span class="flex items-center gap-2">
+            <span>✏️</span>
+            <span>+ Innlær gøtu</span>
+          </span>
+          <span class="text-[11px] font-extrabold bg-slate-950/15 px-2 py-0.5 rounded">Tekna á kort</span>
+        </button>
+
+        <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#1e293b] border border-slate-700 cursor-pointer hover:border-slate-500 transition">
+          <div class="min-w-0">
+            <div class="font-bold text-xs sm:text-sm text-white">Vís allar innlærdar gøtur</div>
+            <div class="text-[11px] text-slate-400 leading-snug mt-0.5">
+              Annars verða gøtur einans vístar, tá tær brúkast í einari virknari leið.
+            </div>
+          </div>
+          <div class="relative inline-flex items-center shrink-0">
+            <input type="checkbox" id="toggleShowAllPaths" onchange="toggleShowAllLearnedPaths(this.checked)" class="sr-only peer" />
+            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+          </div>
+        </label>
+
+        <button onclick="closeSideDrawer(); openPathsModal();"
+          class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
+          <span class="flex items-center gap-2">
+            <span class="text-amber-400">🗺️</span>
+            <span>Umsit gøtur</span>
+          </span>
+          <span id="drawerPathCountBadge" class="font-mono-tabular text-xs bg-amber-500/20 text-amber-300 border border-amber-400/40 px-2 py-0.5 rounded font-extrabold">0</span>
+        </button>
+      </div>
+
+      <!-- 3. Dátur & Skýggj -->
+      <div class="space-y-2 pt-3 border-t border-slate-800">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+          Dátur &amp; Skýggj
+        </div>
+
         <button onclick="closeSideDrawer(); openImportModal();"
           class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-100">
           <span class="text-sky-400">📥</span>
