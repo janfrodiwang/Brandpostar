@@ -105,6 +105,10 @@
       border-color: rgba(245, 158, 11, 0.85);
     }
   </style>
+  <!-- Firebase Realtime Sync SDK (Compat v10) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
 <body class="min-h-screen flex flex-col select-none bg-[#0b1120] text-slate-100">
 
@@ -945,7 +949,14 @@
     // =========================================================================
     // 1. VALGFRI INDBYGGET FIREBASE KONFIGURATION & STANDARD PIN (1120)
     // =========================================================================
-    const EMBEDDED_FIREBASE_CONFIG = null;
+    const EMBEDDED_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCtWTH91m0geH6V8MpX3G54eJ05w1o9jDo",
+      authDomain: "brandpostar-fo-65ca7.firebaseapp.com",
+      projectId: "brandpostar-fo-65ca7",
+      storageBucket: "brandpostar-fo-65ca7.firebasestorage.app",
+      messagingSenderId: "172289659746",
+      appId: "1:172289659746:web:e7c58bdcb3853f1020d23b"
+    };
     const DEFAULT_PIN_CODE = "1120";
 
     // =========================================================================
@@ -1610,6 +1621,7 @@
       populateKommunaSelect();
       syncUiLabels();
       initLeafletMapWithRetry(0);
+      initFirebaseLiveSync();
     }
 
     function injectDynamicPwaManifest() {
@@ -1873,6 +1885,7 @@
 
       state.hydrants.push(newObj);
       localStorage.setItem(STORAGE_KEYS.HYDRANTS, JSON.stringify(state.hydrants));
+      cloudSaveHydrant(newObj);
       state.pendingNewHydrantLatLng = null;
       closeModal("newHydrantModal");
       recomputeAndRender(false);
@@ -1890,6 +1903,7 @@
       delete state.statusReports[id];
       localStorage.setItem(STORAGE_KEYS.HYDRANTS, JSON.stringify(state.hydrants));
       localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(state.statusReports));
+      cloudDeleteHydrant(id);
 
       if (state.selectedHydrantId === id) {
         state.selectedHydrantId = null;
@@ -2462,6 +2476,7 @@
 
       try {
         localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(state.statusReports));
+        cloudSaveStatusReport(id, state.statusReports[id] || null);
       } catch (e) {
         showToast("Myndin var ov stór til goymslu – royn uttan mynd");
         return;
@@ -2804,15 +2819,17 @@
       const name = prompt("Navn á gøtu / genvegi (t.d. Trappur millum vegir):", `Gøta #${state.learnedPaths.length + 1}`);
       if (!name) return;
 
-      state.learnedPaths.push({
+      const newPathObj = {
         id: "PATH-" + Date.now(),
         name: name.trim(),
         kommuna: state.selectedKommuna === "ALL" ? "Sørvágs Kommuna" : state.selectedKommuna,
         points: [...state.drawPoints],
         lengthMeters: Math.round(pathLengthMeters(state.drawPoints))
-      });
+      };
+      state.learnedPaths.push(newPathObj);
 
       localStorage.setItem(STORAGE_KEYS.PATHS, JSON.stringify(state.learnedPaths));
+      cloudSaveLearnedPath(newPathObj);
       cancelDrawingMode();
       recomputeAndRender(false);
       showToast(`Gøta "${name.trim()}" goymd`);
@@ -2828,6 +2845,7 @@
       requirePin(() => {
         state.learnedPaths = state.learnedPaths.filter(p => p.id !== id);
         localStorage.setItem(STORAGE_KEYS.PATHS, JSON.stringify(state.learnedPaths));
+        cloudDeleteLearnedPath(id);
         openPathsModal();
         recomputeAndRender(false);
       });
@@ -3049,6 +3067,7 @@
           }
 
           localStorage.setItem(STORAGE_KEYS.HYDRANTS, JSON.stringify(state.hydrants));
+          cloudSyncAllHydrantsBatch(state.hydrants);
           closeModal("importModal");
           recomputeAndRender(true);
           showToast(`${added} brandpostar innlisnir!`);
@@ -3098,6 +3117,7 @@
       if (!confirm("Vilt tú nullstilla til upprunaligu 43 brandpostarnar úr tíni My Maps fílu?")) return;
       state.hydrants = [...DEFAULT_HYDRANTS];
       localStorage.setItem(STORAGE_KEYS.HYDRANTS, JSON.stringify(state.hydrants));
+      cloudSyncAllHydrantsBatch(state.hydrants);
       closeModal("importModal");
       recomputeAndRender(true);
       showToast("Nullstillað til upprunaligu 43 brandpostarnar");
@@ -3110,6 +3130,7 @@
         return;
       }
       localStorage.setItem(STORAGE_KEYS.CLOUD_CFG, raw);
+      initFirebaseLiveSync();
       document.getElementById("cloudHeaderDot").className = "w-2 h-2 rounded-full bg-emerald-400";
       document.getElementById("cloudHeaderLabel").textContent = "Live";
       document.getElementById("cloudHeaderLabel").className = "text-[10px] font-mono-tabular text-emerald-300";
@@ -3148,6 +3169,245 @@
 
     function escapeAttr(str) {
       return String(str || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+    }
+
+    
+    // =========================================================================
+    // 15. FIREBASE FIRESTORE REAL-TIME LIVE-SYNC (BRANDPOSTAR, GØTUR & STATUS)
+    // =========================================================================
+    let fbDb = null;
+    let fbUnsubHydrants = null;
+    let fbUnsubPaths = null;
+    let fbUnsubReports = null;
+    let fbConnected = false;
+
+    function getActiveFirebaseConfig() {
+      if (EMBEDDED_FIREBASE_CONFIG && EMBEDDED_FIREBASE_CONFIG.apiKey) {
+        return EMBEDDED_FIREBASE_CONFIG;
+      }
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.CLOUD_CFG);
+        if (raw) {
+          const cleaned = raw.replace(/^const\s+firebaseConfig\s*=\s*/, "").replace(/;\s*$/, "");
+          return JSON.parse(cleaned);
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function setCloudSyncUiState(isLive, statusText) {
+      fbConnected = isLive;
+      const dot = document.getElementById("cloudHeaderDot");
+      const lbl = document.getElementById("cloudHeaderLabel");
+      const tag = document.getElementById("drawerCloudStatusTag");
+      const modalTxt = document.getElementById("cloudModalStatusText");
+
+      if (isLive) {
+        if (dot) dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+        if (lbl) {
+          lbl.textContent = "Live";
+          lbl.className = "text-[10px] font-mono-tabular text-emerald-300 font-extrabold";
+        }
+        if (tag) {
+          tag.textContent = "Live";
+          tag.className = "font-mono-tabular text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300";
+        }
+        if (modalTxt) {
+          modalTxt.textContent = statusText || "Sambundið við Firebase Live-sync (brandpostar-fo-65ca7)";
+          modalTxt.className = "font-mono-tabular font-extrabold text-emerald-300";
+        }
+      } else {
+        if (dot) dot.className = "w-2 h-2 rounded-full bg-amber-400";
+        if (lbl) {
+          lbl.textContent = "Lokal";
+          lbl.className = "text-[10px] font-mono-tabular text-amber-300";
+        }
+        if (tag) {
+          tag.textContent = "Lokal";
+          tag.className = "font-mono-tabular text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300";
+        }
+        if (modalTxt) {
+          modalTxt.textContent = statusText || "Lokal goymsla (bíðar eftir netsambandi)";
+          modalTxt.className = "font-mono-tabular font-extrabold text-amber-300";
+        }
+      }
+    }
+
+    async function initFirebaseLiveSync() {
+      const cfg = getActiveFirebaseConfig();
+      if (!cfg || typeof window.firebase === "undefined") {
+        setCloudSyncUiState(false, "Lokal goymsla (Offline)");
+        return;
+      }
+
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(cfg);
+        }
+        fbDb = firebase.firestore();
+
+        // Enable offline persistence if supported
+        try {
+          await fbDb.enablePersistence({ synchronizeTabs: true });
+        } catch (err) {}
+
+        // Sign in anonymously so Firestore rules work seamlessly
+        try {
+          await firebase.auth().signInAnonymously();
+        } catch (authErr) {
+          console.warn("Anonymous auth warning (continuing to Firestore):", authErr);
+        }
+
+        // Seed initial 43 hydrants if Firestore collection is empty
+        const snap = await fbDb.collection("hydrants").limit(1).get();
+        if (snap.empty && state.hydrants.length > 0) {
+          const batch = fbDb.batch();
+          state.hydrants.forEach(h => {
+            const ref = fbDb.collection("hydrants").doc(String(h.id));
+            batch.set(ref, h);
+          });
+          await batch.commit();
+        }
+
+        // 1. Live listener for all hydrants
+        if (fbUnsubHydrants) fbUnsubHydrants();
+        fbUnsubHydrants = fbDb.collection("hydrants").onSnapshot(
+          (querySnap) => {
+            const remoteHydrants = [];
+            querySnap.forEach(doc => {
+              const d = doc.data();
+              if (d && typeof d.lat === "number" && typeof d.lng === "number") {
+                remoteHydrants.push({ ...d, id: doc.id });
+              }
+            });
+            if (remoteHydrants.length > 0) {
+              remoteHydrants.sort((a, b) => (parseInt(a.nr, 10) || 9999) - (parseInt(b.nr, 10) || 9999));
+              state.hydrants = remoteHydrants;
+              localStorage.setItem(STORAGE_KEYS.HYDRANTS, JSON.stringify(state.hydrants));
+              recomputeAndRender(false);
+            }
+            setCloudSyncUiState(true, "Live-samstilling virkin · brandpostar-fo-65ca7");
+          },
+          (err) => {
+            console.warn("Hydrants snapshot error:", err);
+            setCloudSyncUiState(false, "Feilur í skýggj-sambandi (kanna Firestore rules)");
+          }
+        );
+
+        // 2. Live listener for learned paths / shortcuts
+        if (fbUnsubPaths) fbUnsubPaths();
+        fbUnsubPaths = fbDb.collection("learned_paths").onSnapshot(
+          (querySnap) => {
+            const remotePaths = [];
+            querySnap.forEach(doc => {
+              const d = doc.data();
+              if (d && d.points) {
+                let pts = d.points;
+                // Convert Firestore object array [{lat,lng}] back to [[lat,lng]] if needed
+                if (Array.isArray(pts) && pts.length > 0 && !Array.isArray(pts[0]) && typeof pts[0] === "object") {
+                  pts = pts.map(p => [p.lat, p.lng]);
+                }
+                remotePaths.push({ ...d, id: doc.id, points: pts });
+              }
+            });
+            state.learnedPaths = remotePaths;
+            localStorage.setItem(STORAGE_KEYS.PATHS, JSON.stringify(state.learnedPaths));
+            recomputeAndRender(false);
+          },
+          (err) => console.warn("Paths snapshot error:", err)
+        );
+
+        // 3. Live listener for status reports (photos, faults, out-of-service)
+        if (fbUnsubReports) fbUnsubReports();
+        fbUnsubReports = fbDb.collection("status_reports").onSnapshot(
+          (querySnap) => {
+            const remoteReports = {};
+            querySnap.forEach(doc => {
+              remoteReports[doc.id] = doc.data();
+            });
+            state.statusReports = remoteReports;
+            localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(state.statusReports));
+            recomputeAndRender(false);
+            if (state.selectedHydrantId && !document.getElementById("selectedDetailCard").classList.contains("hidden")) {
+              showHydrantDetails(state.selectedHydrantId);
+            }
+          },
+          (err) => console.warn("Reports snapshot error:", err)
+        );
+
+      } catch (e) {
+        console.error("Firebase init error:", e);
+        setCloudSyncUiState(false, "Lokal goymsla (Feilur í uppseting)");
+      }
+    }
+
+    async function cloudSaveHydrant(hydrantObj) {
+      if (!fbDb) return;
+      try {
+        await fbDb.collection("hydrants").doc(String(hydrantObj.id)).set(hydrantObj);
+      } catch (e) {
+        console.warn("Cloud save hydrant failed:", e);
+      }
+    }
+
+    async function cloudDeleteHydrant(id) {
+      if (!fbDb) return;
+      try {
+        await fbDb.collection("hydrants").doc(String(id)).delete();
+        await fbDb.collection("status_reports").doc(String(id)).delete();
+      } catch (e) {
+        console.warn("Cloud delete hydrant failed:", e);
+      }
+    }
+
+    async function cloudSaveLearnedPath(pathObj) {
+      if (!fbDb) return;
+      try {
+        // Firestore does not support nested arrays directly, so store points as [{lat, lng}]
+        const serializable = {
+          ...pathObj,
+          points: pathObj.points.map(pt => ({ lat: pt[0], lng: pt[1] }))
+        };
+        await fbDb.collection("learned_paths").doc(String(pathObj.id)).set(serializable);
+      } catch (e) {
+        console.warn("Cloud save path failed:", e);
+      }
+    }
+
+    async function cloudDeleteLearnedPath(id) {
+      if (!fbDb) return;
+      try {
+        await fbDb.collection("learned_paths").doc(String(id)).delete();
+      } catch (e) {
+        console.warn("Cloud delete path failed:", e);
+      }
+    }
+
+    async function cloudSaveStatusReport(hydrantId, reportObjOrNull) {
+      if (!fbDb) return;
+      try {
+        const ref = fbDb.collection("status_reports").doc(String(hydrantId));
+        if (!reportObjOrNull) {
+          await ref.delete();
+        } else {
+          await ref.set(reportObjOrNull);
+        }
+      } catch (e) {
+        console.warn("Cloud save report failed:", e);
+      }
+    }
+
+    async function cloudSyncAllHydrantsBatch(hydrantList) {
+      if (!fbDb || !Array.isArray(hydrantList)) return;
+      try {
+        const batch = fbDb.batch();
+        hydrantList.forEach(h => {
+          batch.set(fbDb.collection("hydrants").doc(String(h.id)), h);
+        });
+        await batch.commit();
+      } catch (e) {
+        console.warn("Batch sync failed:", e);
+      }
     }
 
     window.addEventListener("DOMContentLoaded", initApp);
