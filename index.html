@@ -118,7 +118,7 @@
     <div class="max-w-2xl mx-auto px-3 py-2.5 flex items-center justify-between gap-2">
       <!-- Venstre: PIN-beskyttet Hamburger-knap + Rødt beredskabs-skjoldlogo + Titel & Kommuna -->
       <div class="flex items-center gap-2.5 min-w-0">
-        <button id="btnOpenDrawer" onclick="requestPinAndOpenDrawer()" aria-label="Lat valmynd upp (PIN)" title="Valmynd (PIN kravd)"
+        <button id="btnOpenDrawer" onclick="openSideDrawer()" aria-label="Lat valmynd upp" title="Valmynd (Vel kommunu)"
           class="w-10 h-10 rounded-xl bg-[#1e293b] hover:bg-slate-700 active:scale-95 transition flex items-center justify-center shrink-0 border border-slate-600/80 text-white shadow-xs relative">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
@@ -141,7 +141,7 @@
             SLØKKILIÐIÐ – BRANDPOSTAR Í FØROYUM
           </h1>
           <div class="flex items-center gap-1.5 mt-0.5">
-            <button onclick="requestPinAndOpenDrawer()" id="headerKommunaBadge"
+            <button onclick="openSideDrawer()" id="headerKommunaBadge"
               class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-950/90 hover:bg-red-900 text-red-200 border border-red-700/60 text-[11px] font-bold truncate">
               <span id="headerKommunaText">Sørvágs Kommuna</span>
               <span class="text-[9px] text-red-300">▾</span>
@@ -241,7 +241,7 @@
         <div>
           <div class="font-black text-sm tracking-wide uppercase flex items-center gap-1.5">
             <span>Tilbúgvingarvalmynd</span>
-            <span class="text-[10px] text-emerald-400">🔓</span>
+            <span id="drawerHeaderLockIcon" class="text-[11px] text-amber-400">🔒</span>
           </div>
           <div class="text-[11px] text-slate-400">Allar 29 kommunur í Føroyum</div>
         </div>
@@ -254,8 +254,8 @@
       </button>
     </div>
 
-    <div class="p-4 space-y-5 overflow-y-auto flex-1">
-      <!-- 1. Kommuna-vælger -->
+    <div class="p-4 space-y-4 overflow-y-auto flex-1">
+      <!-- 1. Kommuna-vælger (ALTID SYNLIG ØVERST UDEN PIN) -->
       <div class="space-y-2">
         <label for="kommunaSelect" class="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-amber-400">
           <span>Vel Kommunu (29)</span>
@@ -275,76 +275,6 @@
           <span>Skrásett í kommununi:</span>
           <span id="drawerKommunaStatsValue" class="font-mono-tabular font-bold text-white">43 postar · 0 gøtur</span>
         </div>
-      </div>
-
-      <!-- 2. Brandpostar – Tilføj & Fjern direkte på kortet -->
-      <div class="space-y-2 pt-3 border-t border-slate-800">
-        <div class="text-xs font-extrabold uppercase tracking-wider text-red-400">
-          Brandpostar · Rætta kort
-        </div>
-
-        <button onclick="closeSideDrawer(); startAddHydrantMode();"
-          class="w-full py-3 px-3.5 rounded-xl bg-[#dc2626] hover:bg-red-500 active:scale-[0.99] text-white font-extrabold text-sm shadow-lg flex items-center justify-between">
-          <span class="flex items-center gap-2">
-            <span>➕</span>
-            <span>Legg brandpost afturat</span>
-          </span>
-          <span class="text-[11px] font-extrabold bg-slate-950/25 px-2 py-0.5 rounded">Trýst á kort</span>
-        </button>
-
-        <button onclick="closeSideDrawer(); openManageHydrantsModal();"
-          class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
-          <span class="flex items-center gap-2">
-            <span class="text-red-400">🗑️</span>
-            <span>Umsit / Strika brandpostar</span>
-          </span>
-          <span id="drawerHydrantCountTag" class="font-mono-tabular text-xs bg-red-500/20 text-red-300 border border-red-400/40 px-2 py-0.5 rounded font-extrabold">43</span>
-        </button>
-      </div>
-
-      <!-- 3. Gøtur og genvegar (PIN-beskyttet) -->
-      <div class="space-y-2 pt-3 border-t border-slate-800">
-        <div class="text-xs font-extrabold uppercase tracking-wider text-amber-400">
-          Gøtur og genvegar (PIN)
-        </div>
-
-        <button onclick="closeSideDrawer(); requirePin(() => startDrawingMode());"
-          class="w-full py-3 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm shadow-lg flex items-center justify-between">
-          <span class="flex items-center gap-2">
-            <span>✏️</span>
-            <span>+ Innlær gøtu</span>
-          </span>
-          <span class="text-[11px] font-extrabold bg-slate-950/15 px-2 py-0.5 rounded">Tekna á kort</span>
-        </button>
-
-        <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#1e293b] border border-slate-700 cursor-pointer hover:border-slate-500 transition">
-          <div class="min-w-0">
-            <div class="font-bold text-xs sm:text-sm text-white">Vís allar innlærdar gøtur</div>
-            <div class="text-[11px] text-slate-400 leading-snug mt-0.5">
-              Annars verða gøtur einans vístar, tá tær brúkast í einari virknari leið.
-            </div>
-          </div>
-          <div class="relative inline-flex items-center shrink-0">
-            <input type="checkbox" id="toggleShowAllPaths" onchange="handleToggleShowAllPathsPin(this)" class="sr-only peer" />
-            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
-          </div>
-        </label>
-
-        <button onclick="closeSideDrawer(); requirePin(() => openPathsModal());"
-          class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
-          <span class="flex items-center gap-2">
-            <span class="text-amber-400">🗺️</span>
-            <span>Umsit gøtur</span>
-          </span>
-          <span id="drawerPathCountBadge" class="font-mono-tabular text-xs bg-amber-500/20 text-amber-300 border border-amber-400/40 px-2 py-0.5 rounded font-extrabold">0</span>
-        </button>
-      </div>
-
-      <!-- 4. Dátur, My Maps-útflyting & Skýggj -->
-      <div class="space-y-2 pt-3 border-t border-slate-800">
-        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-          Dátur &amp; Trygd
-        </div>
 
         <button onclick="closeSideDrawer(); openIssuesOverviewModal();"
           class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
@@ -354,26 +284,114 @@
           </span>
           <span id="drawerIssueCountBadge" class="font-mono-tabular text-xs bg-red-500/20 text-red-300 border border-red-400/40 px-2 py-0.5 rounded font-extrabold">0</span>
         </button>
+      </div>
 
-        <button onclick="closeSideDrawer(); openImportModal();"
-          class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-100">
-          <span class="text-sky-400">📥</span>
-          <span>Innles / Útflyt (KML / CSV)</span>
+      <!-- KNAP TIL AT UDVIDE DE LÅSTE FUNKTIONER MED PIN-KODE -->
+      <div id="drawerLockedPromptBox" class="pt-3 border-t border-slate-800">
+        <button type="button" onclick="requirePin(() => { updateLockBadges(); })"
+          class="w-full py-3 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] border border-amber-500/50 text-left flex items-center justify-between transition shadow">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-base shrink-0">🔐</span>
+            <div class="min-w-0">
+              <div class="font-extrabold text-xs text-amber-300">Víðka valmynd (PIN-kota)</div>
+              <div class="text-[10px] text-slate-400 truncate">Rætta brandpostar, gøtur &amp; stillingar</div>
+            </div>
+          </div>
+          <span class="text-xs font-extrabold text-amber-400 shrink-0 ml-2">Læs upp ▾</span>
         </button>
+      </div>
 
-        <button onclick="closeSideDrawer(); openCloudModal();"
-          class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
-          <span class="flex items-center gap-2">
-            <span>☁️</span>
-            <span>Skýggj &amp; Broyt PIN</span>
-          </span>
-          <span id="drawerCloudStatusTag" class="font-mono-tabular text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">Lokal</span>
-        </button>
+      <!-- UDVIDET SEKTION MED ALLE LÅSTE FUNKTIONER (VISES FØRST EFTER PIN) -->
+      <div id="drawerUnlockedSections" class="hidden space-y-5">
+        <!-- 2. Brandpostar – Tilføj, Omdøb & Fjern -->
+        <div class="space-y-2 pt-3 border-t border-slate-800">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-red-400">
+            Brandpostar · Rætta kort
+          </div>
 
-        <button onclick="lockSessionNow()"
-          class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-center text-xs font-bold text-slate-400">
-          🔒 Læs valmynd aftur
-        </button>
+          <button onclick="closeSideDrawer(); startAddHydrantMode();"
+            class="w-full py-3 px-3.5 rounded-xl bg-[#dc2626] hover:bg-red-500 active:scale-[0.99] text-white font-extrabold text-sm shadow-lg flex items-center justify-between">
+            <span class="flex items-center gap-2">
+              <span>➕</span>
+              <span>Legg brandpost afturat</span>
+            </span>
+            <span class="text-[11px] font-extrabold bg-slate-950/25 px-2 py-0.5 rounded">Trýst á kort</span>
+          </button>
+
+          <button onclick="closeSideDrawer(); openManageHydrantsModal();"
+            class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
+            <span class="flex items-center gap-2">
+              <span class="text-sky-400">✏️</span>
+              <span>Broyt navn / Strika brandpostar</span>
+            </span>
+            <span id="drawerHydrantCountTag" class="font-mono-tabular text-xs bg-red-500/20 text-red-300 border border-red-400/40 px-2 py-0.5 rounded font-extrabold">43</span>
+          </button>
+        </div>
+
+        <!-- 3. Gøtur og genvegar -->
+        <div class="space-y-2 pt-3 border-t border-slate-800">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-amber-400">
+            Gøtur og genvegar
+          </div>
+
+          <button onclick="closeSideDrawer(); startDrawingMode();"
+            class="w-full py-3 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm shadow-lg flex items-center justify-between">
+            <span class="flex items-center gap-2">
+              <span>✏️</span>
+              <span>+ Innlær gøtu</span>
+            </span>
+            <span class="text-[11px] font-extrabold bg-slate-950/15 px-2 py-0.5 rounded">Tekna á kort</span>
+          </button>
+
+          <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#1e293b] border border-slate-700 cursor-pointer hover:border-slate-500 transition">
+            <div class="min-w-0">
+              <div class="font-bold text-xs sm:text-sm text-white">Vís allar innlærdar gøtur</div>
+              <div class="text-[11px] text-slate-400 leading-snug mt-0.5">
+                Annars verða gøtur einans vístar, tá tær brúkast í einari virknari leið.
+              </div>
+            </div>
+            <div class="relative inline-flex items-center shrink-0">
+              <input type="checkbox" id="toggleShowAllPaths" onchange="handleToggleShowAllPathsPin(this)" class="sr-only peer" />
+              <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+            </div>
+          </label>
+
+          <button onclick="closeSideDrawer(); openPathsModal();"
+            class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
+            <span class="flex items-center gap-2">
+              <span class="text-amber-400">🗺️</span>
+              <span>Umsit gøtur</span>
+            </span>
+            <span id="drawerPathCountBadge" class="font-mono-tabular text-xs bg-amber-500/20 text-amber-300 border border-amber-400/40 px-2 py-0.5 rounded font-extrabold">0</span>
+          </button>
+        </div>
+
+        <!-- 4. Dátur, My Maps-útflyting & Skýggj -->
+        <div class="space-y-2 pt-3 border-t border-slate-800">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+            Dátur &amp; Trygd
+          </div>
+
+          <button onclick="closeSideDrawer(); openImportModal();"
+            class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-100">
+            <span class="text-sky-400">📥</span>
+            <span>Innles / Útflyt (KML / CSV)</span>
+          </button>
+
+          <button onclick="closeSideDrawer(); openCloudModal();"
+            class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-slate-700 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
+            <span class="flex items-center gap-2">
+              <span>☁️</span>
+              <span>Skýggj &amp; Broyt PIN</span>
+            </span>
+            <span id="drawerCloudStatusTag" class="font-mono-tabular text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">Lokal</span>
+          </button>
+
+          <button onclick="lockSessionNow()"
+            class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-center text-xs font-bold text-slate-400">
+            🔒 Læs víðkaðu valmyndina aftur
+          </button>
+        </div>
       </div>
     </div>
 
@@ -423,7 +441,7 @@
             <span>🔒</span>
             <span id="addressSearchScopeLabel">Leitar bara í: Sørvágs Kommuna</span>
           </span>
-          <button type="button" onclick="closeAddressSearchBar(); requestPinAndOpenDrawer();"
+          <button type="button" onclick="closeAddressSearchBar(); openSideDrawer();"
             class="text-[10px] font-bold text-sky-300 hover:text-sky-200 underline shrink-0">
             Broyt kommunu (☰)
           </button>
@@ -638,11 +656,16 @@
         </a>
       </div>
 
-      <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/80">
-        <span id="detailCoords" class="font-mono-tabular">62.0695°N 07.3085°W</span>
-        <div class="flex items-center gap-2">
+      <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/80 gap-2">
+        <span id="detailCoords" class="font-mono-tabular truncate">62.0695°N 07.3085°W</span>
+        <div id="detailPinActions" class="hidden items-center gap-1.5 shrink-0">
           <span id="detailPriorityHint" class="text-[10px] font-semibold text-slate-400"></span>
-          <button type="button" onclick="requirePin(() => deleteHydrantById(state.selectedHydrantId))"
+          <button type="button" onclick="openRenameHydrantModal(state.selectedHydrantId)"
+            class="px-2.5 py-1 rounded bg-sky-950/90 hover:bg-sky-900 border border-sky-700/80 text-sky-200 font-bold text-[10px] flex items-center gap-1">
+            <span>✏️</span>
+            <span>Broyt navn</span>
+          </button>
+          <button type="button" onclick="deleteHydrantById(state.selectedHydrantId)"
             class="px-2 py-1 rounded bg-red-950/80 hover:bg-red-900 border border-red-800/80 text-red-300 font-bold text-[10px]">
             🗑️ Strika
           </button>
@@ -703,6 +726,63 @@
         <button type="button" onclick="saveNewHydrant()"
           class="flex-1 py-2.5 rounded-xl bg-[#dc2626] hover:bg-red-500 text-white font-black text-xs shadow-lg">
           ✓ Goym brandpost
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- MODAL: OMDØB / REDIGER BRANDPOST (PIN LÅST OP) -->
+  <div id="renameHydrantModal" class="hidden fixed inset-0 z-[835] bg-slate-950/85 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+    <div class="bg-[#0f172a] border border-slate-700 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-[#090e1a] border-b border-slate-800 flex items-center justify-between">
+        <h3 class="font-black text-sm uppercase tracking-wide text-sky-400 flex items-center gap-2">
+          <span>✏️</span>
+          <span>Broyt navn á brandposti</span>
+        </h3>
+        <button type="button" onclick="closeModal('renameHydrantModal')" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs text-slate-200">
+        <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 font-mono-tabular text-[11px] text-amber-300 flex items-center justify-between">
+          <span>Staðseting:</span>
+          <span id="renameHydrantCoordsText">62.0700°N 07.3080°W</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="font-bold text-slate-300 block mb-1">Nummar</label>
+            <input type="text" id="renameHydrantNr"
+              class="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-700 font-mono-tabular text-xs text-white" />
+          </div>
+          <div class="col-span-2">
+            <label class="font-bold text-slate-300 block mb-1">Slag</label>
+            <select id="renameHydrantType" class="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white">
+              <option value="HYDRANT">Brandpostur</option>
+              <option value="TANK">Vatntangi / Súgustað</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-300 block mb-1">Nýtt navn / Bústaður</label>
+          <input type="text" id="renameHydrantName" placeholder="T.d. Bíggjarvegur 2 (Miðbýurin)"
+            class="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+
+        <div>
+          <label class="font-bold text-slate-300 block mb-1">Viðmerking (valfrítt)</label>
+          <input type="text" id="renameHydrantNote" placeholder="T.d. Við vegkantin norðanfyri"
+            class="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white" />
+        </div>
+      </div>
+      <div class="p-3 bg-[#090e1a] border-t border-slate-800 flex items-center justify-between gap-2">
+        <button type="button" onclick="closeModal('renameHydrantModal')"
+          class="px-3.5 py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs">
+          Avbrýt
+        </button>
+        <button type="button" onclick="saveRenamedHydrant()"
+          class="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs shadow-lg">
+          ✓ Goym broytingar
         </button>
       </div>
     </div>
@@ -1585,6 +1665,32 @@
       if (badge) {
         badge.textContent = state.pinUnlocked ? "🔓" : "🔒";
       }
+      const headerIcon = document.getElementById("drawerHeaderLockIcon");
+      if (headerIcon) {
+        headerIcon.textContent = state.pinUnlocked ? "🔓" : "🔒";
+        headerIcon.className = state.pinUnlocked ? "text-[11px] text-emerald-400" : "text-[11px] text-amber-400";
+      }
+      const promptBox = document.getElementById("drawerLockedPromptBox");
+      const unlockedSec = document.getElementById("drawerUnlockedSections");
+      if (promptBox && unlockedSec) {
+        if (state.pinUnlocked) {
+          promptBox.classList.add("hidden");
+          unlockedSec.classList.remove("hidden");
+        } else {
+          promptBox.classList.remove("hidden");
+          unlockedSec.classList.add("hidden");
+        }
+      }
+      const pinActions = document.getElementById("detailPinActions");
+      if (pinActions) {
+        if (state.pinUnlocked) {
+          pinActions.classList.remove("hidden");
+          pinActions.classList.add("flex");
+        } else {
+          pinActions.classList.add("hidden");
+          pinActions.classList.remove("flex");
+        }
+      }
     }
 
     function requestPinAndOpenDrawer() {
@@ -1898,6 +2004,61 @@
       showToast(`Brandpostur #${nr} lagdur afturat`);
     }
 
+    
+    let renamingHydrantId = null;
+
+    function openRenameHydrantModal(id) {
+      requirePin(() => {
+        const h = state.hydrants.find(x => x.id === id);
+        if (!h) return;
+        renamingHydrantId = id;
+        document.getElementById("renameHydrantCoordsText").textContent = `${h.lat.toFixed(6)}°N ${Math.abs(h.lng).toFixed(6)}°W`;
+        document.getElementById("renameHydrantNr").value = h.nr || "";
+        document.getElementById("renameHydrantType").value = h.type || "HYDRANT";
+        document.getElementById("renameHydrantName").value = h.name || "";
+        document.getElementById("renameHydrantNote").value = h.note || "";
+        document.getElementById("renameHydrantModal").classList.remove("hidden");
+        setTimeout(() => {
+          const inp = document.getElementById("renameHydrantName");
+          if (inp) {
+            inp.focus();
+            inp.select();
+          }
+        }, 60);
+      });
+    }
+
+    function saveRenamedHydrant() {
+      if (!renamingHydrantId) return;
+      const idx = state.hydrants.findIndex(x => x.id === renamingHydrantId);
+      if (idx === -1) return;
+
+      const nr = document.getElementById("renameHydrantNr").value.trim() || state.hydrants[idx].nr;
+      const name = document.getElementById("renameHydrantName").value.trim() || `Brandpostur #${nr}`;
+      const type = document.getElementById("renameHydrantType").value || "HYDRANT";
+      const note = document.getElementById("renameHydrantNote").value.trim();
+
+      const updatedObj = {
+        ...state.hydrants[idx],
+        nr,
+        name,
+        type,
+        flow: type === "TANK" ? "Vatntangi" : "Brandpostur",
+        note
+      };
+
+      state.hydrants[idx] = updatedObj;
+      localStorage.setItem(STORAGE_KEYS.HYDRANTS, JSON.stringify(state.hydrants));
+      cloudSaveHydrant(updatedObj);
+
+      const editedId = renamingHydrantId;
+      renamingHydrantId = null;
+      closeModal("renameHydrantModal");
+      recomputeAndRender(false);
+      showHydrantDetails(editedId);
+      showToast(`Brandpostur dagførdur: ${name}`);
+    }
+
     function deleteHydrantById(id) {
       if (!id) return;
       const h = state.hydrants.find(x => x.id === id);
@@ -1931,10 +2092,16 @@
                 <div class="font-extrabold text-xs text-white truncate">Nr. ${escapeHtml(h.nr)} – ${escapeHtml(h.name)}</div>
                 <div class="font-mono-tabular text-[10px] text-slate-400">${h.lat.toFixed(5)}°N ${Math.abs(h.lng).toFixed(5)}°W</div>
               </div>
-              <button type="button" onclick="deleteHydrantById('${h.id}'); openManageHydrantsModal();"
-                class="px-2.5 py-1.5 rounded-lg bg-red-950 hover:bg-red-900 text-red-200 border border-red-800 text-xs font-bold shrink-0">
-                Strika
-              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="closeModal('manageHydrantsModal'); openRenameHydrantModal('${h.id}');"
+                  class="px-2.5 py-1.5 rounded-lg bg-sky-950 hover:bg-sky-900 text-sky-200 border border-sky-800 text-xs font-bold">
+                  Broyt
+                </button>
+                <button type="button" onclick="deleteHydrantById('${h.id}'); openManageHydrantsModal();"
+                  class="px-2.5 py-1.5 rounded-lg bg-red-950 hover:bg-red-900 text-red-200 border border-red-800 text-xs font-bold">
+                  Strika
+                </button>
+              </div>
             </div>
           `).join("");
         }
@@ -2406,6 +2573,7 @@
         issueAlert.classList.add("hidden");
       }
 
+      updateLockBadges();
       const card = document.getElementById("selectedDetailCard");
       card.classList.remove("hidden");
       card.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -2898,6 +3066,7 @@
     // =========================================================================
     function openSideDrawer() {
       syncUiLabels();
+      updateLockBadges();
       document.getElementById("drawerBackdrop").classList.remove("hidden");
       document.getElementById("sideDrawer").classList.remove("-translate-x-full");
     }
