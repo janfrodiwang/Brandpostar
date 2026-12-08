@@ -3437,18 +3437,20 @@
       const dot = document.getElementById("gpsHeaderDot");
       const watchBadge = document.getElementById("liveWatchBadge");
 
-      if (!bar || !badge || !sub) return;
+      const topIncBtn = document.getElementById("btnIncidentToggleTop");
+      const topIncIcon = document.getElementById("btnIncidentToggleTopIcon");
+      const topIncText = document.getElementById("btnIncidentToggleTopText");
 
-      if (!state.incidentLocked && state.continuousGpsActive) {
-        bar.className = "rounded-xl bg-slate-950/90 border border-emerald-500/40 px-3 py-2 flex items-center justify-between gap-2 text-[11px]";
-        badge.className = "font-extrabold text-emerald-300 flex items-center gap-1.5 truncate";
-        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0"></span><span>Konstant lokatiónsdagføring virkin</span>`;
-        sub.textContent = "Fylgir tíni GPS-staðseting, til tú velur skadested";
+      if (!state.incidentLocked) {
+        if (bar) bar.className = "rounded-xl bg-slate-950/90 border border-emerald-500/40 px-3 py-2 flex items-center justify-between gap-2 text-[11px]";
+        if (badge) {
+          badge.className = "font-extrabold text-emerald-300 flex items-center gap-1.5 truncate";
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0"></span><span>Konstant lokatiónsdagføring virkin</span>`;
+        }
+        if (sub) sub.textContent = "Fylgir tíni GPS-staðseting, til tú velur skadested";
         if (btnSetInc) btnSetInc.classList.remove("hidden");
         if (btnResume) btnResume.classList.add("hidden");
-        const topIncBtn = document.getElementById("btnIncidentToggleTop");
-        const topIncIcon = document.getElementById("btnIncidentToggleTopIcon");
-        const topIncText = document.getElementById("btnIncidentToggleTopText");
+
         if (topIncBtn && topIncIcon && topIncText) {
           topIncBtn.className = "h-10 px-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-black text-xs border border-amber-300/70 flex items-center justify-center gap-1.5 shadow-sm transition";
           topIncIcon.textContent = "🚨";
@@ -3460,17 +3462,17 @@
           watchBadge.classList.add("inline-flex");
         }
       } else {
-        bar.className = "rounded-xl bg-amber-950/40 border border-amber-400/60 px-3 py-2 flex items-center justify-between gap-2 text-[11px]";
-        badge.className = "font-extrabold text-amber-300 flex items-center gap-1.5 truncate";
-        badge.innerHTML = `<span>🚨</span><span>Skadested valt (GPS-dagføring steðgað)</span>`;
-        sub.textContent = state.userLocationLabel;
+        if (bar) bar.className = "rounded-xl bg-amber-950/40 border border-amber-400/60 px-3 py-2 flex items-center justify-between gap-2 text-[11px]";
+        if (badge) {
+          badge.className = "font-extrabold text-amber-300 flex items-center gap-1.5 truncate";
+          badge.innerHTML = `<span>🚨</span><span>Skadested valt (GPS-dagføring steðgað)</span>`;
+        }
+        if (sub) sub.textContent = state.userLocationLabel;
         if (btnSetInc) btnSetInc.classList.add("hidden");
         if (btnResume) btnResume.classList.remove("hidden");
-        const topIncBtn = document.getElementById("btnIncidentToggleTop");
-        const topIncIcon = document.getElementById("btnIncidentToggleTopIcon");
-        const topIncText = document.getElementById("btnIncidentToggleTopText");
+
         if (topIncBtn && topIncIcon && topIncText) {
-          topIncBtn.className = "h-10 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-extrabold text-xs border border-emerald-400/60 flex items-center justify-center gap-1.5 shadow-sm transition";
+          topIncBtn.className = "h-10 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-black text-xs border border-emerald-400/60 flex items-center justify-center gap-1.5 shadow-sm transition";
           topIncIcon.textContent = "🔄";
           topIncText.textContent = "Fylg GPS aftur";
         }
@@ -3498,8 +3500,8 @@
       showToast(`Skadested valt: ${state.userLocationLabel}`);
     }
 
-        function handleIncidentOrResumeClick() {
-      if (!state.incidentLocked && state.continuousGpsActive) {
+    function handleIncidentOrResumeClick() {
+      if (!state.incidentLocked) {
         setCurrentLocationAsIncident();
       } else {
         resumeContinuousLocationUpdates();
@@ -3507,24 +3509,26 @@
     }
 
     function setCurrentLocationAsIncident() {
-      if (!navigator.geolocation) {
-        setIncidentLocation(state.userLat, state.userLng, "Núverandi staðseting (Skadested)", true);
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setIncidentLocation(
-            pos.coords.latitude,
-            pos.coords.longitude,
-            `Núverandi GPS-staðseting (Skadested)`,
-            true
-          );
-        },
-        () => {
-          setIncidentLocation(state.userLat, state.userLng, "Núverandi staðseting (Skadested)", true);
-        },
-        { enableHighAccuracy: true, timeout: 6000, maximumAge: 2000 }
+      setIncidentLocation(
+        state.userLat,
+        state.userLng,
+        "Núverandi GPS-staðseting (Skadested)",
+        false
       );
+
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            if (!state.incidentLocked) return;
+            state.userLat = pos.coords.latitude;
+            state.userLng = pos.coords.longitude;
+            updateUserMarkerOnMap(false);
+            recomputeAndRender(false);
+          },
+          () => {},
+          { enableHighAccuracy: true, timeout: 6000, maximumAge: 2000 }
+        );
+      }
     }
 
     function resumeContinuousLocationUpdates() {
