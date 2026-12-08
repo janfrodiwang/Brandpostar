@@ -59,17 +59,17 @@
     #mapWrapper {
       position: relative;
       width: 100%;
-      height: 310px;
-      min-height: 310px;
-      max-height: 310px;
+      height: calc(100dvh - 102px);
+      min-height: 460px;
       background-color: #0b1120;
       overflow: hidden;
     }
 
     #map {
+      position: absolute;
+      inset: 0;
       width: 100%;
-      height: 310px;
-      min-height: 310px;
+      height: 100%;
       background: #0b1120;
       z-index: 10;
     }
@@ -421,7 +421,7 @@
   <main class="flex-1 max-w-2xl w-full mx-auto flex flex-col pb-8">
 
     <!-- KORTSEKTION (ALTID SATELLIT) -->
-    <section class="bg-[#0f172a] pb-3 shadow-xl border-b border-slate-800">
+    <section class="bg-[#0f172a] shadow-xl border-b border-slate-800">
       <div class="bg-[#1e293b]/95 text-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs border-b border-slate-800">
         <div class="flex items-center gap-1.5 min-w-0">
           <span id="routingIndicator" class="hidden font-mono-tabular text-[10px] bg-amber-500/20 text-amber-300 border border-amber-400/40 px-1.5 py-0.5 rounded animate-pulse shrink-0">
@@ -527,85 +527,61 @@
           </div>
         </div>
 
-        <!-- Centrer GPS-knap nederst til højre i kortet -->
+        <!-- Centrer GPS-knap ovenover de flydende kontrolknapper -->
         <button id="btnCenterGps" type="button" onclick="requestUserLocation(true)" title="Finn mína GPS-staðseting"
-          class="absolute bottom-3 right-3 z-[460] w-11 h-11 rounded-full bg-slate-950/90 hover:bg-slate-900 active:scale-95 shadow-xl border border-slate-600 flex items-center justify-center text-sky-400">
+          class="absolute bottom-44 right-3 z-[460] w-11 h-11 rounded-full bg-slate-950/90 hover:bg-slate-900 active:scale-95 shadow-xl border border-slate-600 flex items-center justify-center text-sky-400">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
             <circle cx="12" cy="12" r="8" stroke-opacity="0.35"></circle>
           </svg>
         </button>
-      </div>
 
-      <!-- KONTROLKNAPPER LIGE UNDER KORTET -->
-      <div class="px-3 pt-2.5 space-y-2">
-        <!-- Række 1: Vís/Fjal brandpostar + Eg eri á skaðastaði / Fylg GPS aftur -->
-        <div class="grid grid-cols-2 gap-2">
-          <button id="btnToggleAllHydrants" type="button" onclick="toggleShowAllHydrants()"
-            class="h-10 px-2.5 rounded-xl bg-emerald-700 border-emerald-400 hover:bg-emerald-600 active:scale-[0.99] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-sm transition">
-            <span>👁️</span>
-            <span id="btnToggleAllHydrantsText" class="truncate">Fjal brandpostar</span>
-          </button>
-
-          <button id="btnIncidentToggleTop" type="button" onclick="handleIncidentOrResumeClick()"
-            class="h-10 px-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-black text-xs border border-amber-300/70 flex items-center justify-center gap-1.5 shadow-sm transition">
-            <span id="btnIncidentToggleTopIcon">🚨</span>
-            <span id="btnIncidentToggleTopText" class="truncate">Eg eri á skaðastaði</span>
-          </button>
-        </div>
-
-        <!-- Række 2: 3-trins ruteknap -->
-        <button id="btnRouteStage" type="button" onclick="cycleRouteDisplayStage()"
-          class="w-full h-11 px-3.5 rounded-xl bg-[#dc2626] hover:bg-red-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm border border-red-400/50 flex items-center justify-center gap-2 shadow-lg transition">
-          <span id="btnRouteStageIcon">🧭</span>
-          <span id="btnRouteStageText">Vís leið til næstu brandpost</span>
-        </button>
-
-        <!-- Række 3: Bilur / Ganga + Typefilter -->
-        <div class="flex items-center justify-between gap-2 pt-0.5">
-          <div class="inline-flex rounded-xl bg-[#1e293b] p-1 border border-slate-700 shrink-0">
-            <button id="btnModeCar" type="button" onclick="setTravelMode('car')"
-              class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 bg-[#dc2626] text-white shadow">
-              <span>🚒</span>
-              <span>Við bili</span>
+        <!-- FLYDENDE KONTROLKNAPPER OVENPÅ KORTET -->
+        <div class="absolute inset-x-3 bottom-3 z-[470] space-y-2 pointer-events-none">
+          <!-- Række 1: Vís/Fjal brandpostar + Eg eri á skaðastaði / Fylg GPS aftur -->
+          <div class="grid grid-cols-2 gap-2 pointer-events-auto">
+            <button id="btnToggleAllHydrants" type="button" onclick="toggleShowAllHydrants()"
+              class="h-10 px-2.5 rounded-xl bg-emerald-700/95 border border-emerald-300/80 hover:bg-emerald-600 active:scale-[0.99] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-xl backdrop-blur-xs transition">
+              <span>👁️</span>
+              <span id="btnToggleAllHydrantsText" class="truncate">Fjal brandpostar</span>
             </button>
-            <button id="btnModeWalk" type="button" onclick="setTravelMode('walk')"
-              class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 text-slate-300 hover:text-white">
-              <span>🏃</span>
-              <span>Til gongu</span>
+
+            <button id="btnIncidentToggleTop" type="button" onclick="handleIncidentOrResumeClick()"
+              class="h-10 px-2.5 rounded-xl bg-amber-500/95 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-black text-xs border border-amber-200/80 flex items-center justify-center gap-1.5 shadow-xl backdrop-blur-xs transition">
+              <span id="btnIncidentToggleTopIcon">🚨</span>
+              <span id="btnIncidentToggleTopText" class="truncate">Eg eri á skaðastaði</span>
             </button>
           </div>
 
-          <select id="typeFilter" onchange="recomputeAndRender(false)" aria-label="Síla slag"
-            class="h-9 px-2.5 rounded-xl bg-[#1e293b] text-slate-200 text-xs font-bold border border-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500">
-            <option value="ALL">Øll sløg</option>
-            <option value="HYDRANT">Brandpostar</option>
-            <option value="TANK">Tangar / Vatn</option>
-          </select>
-        </div>
+          <!-- Række 2: 3-trins ruteknap -->
+          <button id="btnRouteStage" type="button" onclick="cycleRouteDisplayStage()"
+            class="pointer-events-auto w-full h-11 px-3.5 rounded-xl bg-[#dc2626]/95 hover:bg-red-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm border border-red-300/60 flex items-center justify-center gap-2 shadow-xl backdrop-blur-xs transition">
+            <span id="btnRouteStageIcon">🧭</span>
+            <span id="btnRouteStageText">Vís leið til næstu brandpost</span>
+          </button>
 
-        <!-- Skadested / Konstant lokationsopdatering-bjælke -->
-        <div id="incidentStatusBar" class="rounded-xl bg-slate-950/90 border border-emerald-500/40 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
-          <div class="min-w-0">
-            <div id="incidentModeBadge" class="font-extrabold text-emerald-300 flex items-center gap-1.5 truncate">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0"></span>
-              <span>Konstant lokatiónsdagføring virkin</span>
+          <!-- Række 3: Bilur / Ganga + Typefilter -->
+          <div class="flex items-center justify-between gap-2 pt-0.5 pointer-events-auto">
+            <div class="inline-flex rounded-xl bg-[#0f172a]/90 p-1 border border-slate-600/80 shadow-xl backdrop-blur-xs shrink-0">
+              <button id="btnModeCar" type="button" onclick="setTravelMode('car')"
+                class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 bg-[#dc2626] text-white shadow">
+                <span>🚒</span>
+                <span>Við bili</span>
+              </button>
+              <button id="btnModeWalk" type="button" onclick="setTravelMode('walk')"
+                class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 text-slate-200 hover:text-white">
+                <span>🏃</span>
+                <span>Til gongu</span>
+              </button>
             </div>
-            <div id="incidentSubText" class="text-[10px] text-slate-400 truncate mt-0.5">
-              Fylgir tíni GPS-staðseting, til tú velur skadested
-            </div>
-          </div>
 
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button id="btnSetCurrentAsIncident" type="button" onclick="setCurrentLocationAsIncident()"
-              class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-black text-[10px] shadow transition">
-              🚨 Eg eri á skaðastaði
-            </button>
-            <button id="btnResumeContinuousGps" type="button" onclick="resumeContinuousLocationUpdates()"
-              class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-black text-[10px] shadow transition">
-              🔄 Fylg GPS aftur
-            </button>
+            <select id="typeFilter" onchange="recomputeAndRender(false)" aria-label="Síla slag"
+              class="h-9 px-2.5 rounded-xl bg-[#0f172a]/90 text-slate-100 text-xs font-bold border border-slate-600/80 shadow-xl backdrop-blur-xs focus:outline-none focus:ring-2 focus:ring-red-500">
+              <option value="ALL">Øll sløg</option>
+              <option value="HYDRANT">Brandpostar</option>
+              <option value="TANK">Tangar / Vatn</option>
+            </select>
           </div>
         </div>
       </div>
@@ -2538,6 +2514,7 @@
           ];
 
       let osrmDistances = null;
+      let osrmDurations = null;
       const coordStr = [
         `${state.userLng.toFixed(6)},${state.userLat.toFixed(6)}`,
         ...candidates.map(c => `${c.lng.toFixed(6)},${c.lat.toFixed(6)}`)
@@ -2545,40 +2522,54 @@
 
       for (const buildTableUrl of tableUrls) {
         try {
+          const baseTable = buildTableUrl(coordStr);
+          const timedTableUrl = baseTable.replace("annotations=distance", "annotations=distance,duration");
           const controller = new AbortController();
           const tid = setTimeout(() => controller.abort(), 7000);
-          const resp = await fetch(buildTableUrl(coordStr), { signal: controller.signal });
+          const resp = await fetch(timedTableUrl, { signal: controller.signal });
           clearTimeout(tid);
           if (resp.ok) {
             const data = await resp.json();
             if (data && data.distances && data.distances[0]) {
               osrmDistances = data.distances[0].slice(1);
+              if (data.durations && data.durations[0]) {
+                osrmDurations = data.durations[0].slice(1);
+              }
               break;
             }
           }
         } catch (e) {}
       }
 
+      const avgSpeedMps = isWalk ? 1.35 : 8.5;
+
       const ranked = candidates.map((c, idx) => {
         const osrmMeters = osrmDistances && typeof osrmDistances[idx] === "number" && osrmDistances[idx] > 0
           ? Math.round(osrmDistances[idx])
           : Math.round(c.airMeters * 1.35);
 
+        const osrmSec = osrmDurations && typeof osrmDurations[idx] === "number" && osrmDurations[idx] > 0
+          ? osrmDurations[idx]
+          : (osrmMeters / avgSpeedMps);
+
         const shortcut = evaluateLearnedPathShortcut(state.userLat, state.userLng, c.lat, c.lng);
-        const useShortcut = shortcut && Math.round(shortcut.meters) < osrmMeters;
+        const shortcutSec = shortcut ? (shortcut.meters / avgSpeedMps) : Infinity;
+        const useShortcut = shortcut && (shortcutSec < osrmSec || Math.round(shortcut.meters) < osrmMeters);
 
         return {
           ...c,
           routeMeters: useShortcut ? Math.round(shortcut.meters) : osrmMeters,
+          routeDurationSec: useShortcut ? shortcutSec : osrmSec,
           usedShortcut: useShortcut ? shortcut : null,
           routeCoords: useShortcut ? shortcut.coords : null,
           isAirFallback: !useShortcut
         };
-      }).sort(compareHydrantPriorityAndDistance);
+      }).sort((a, b) => (a.routeDurationSec - b.routeDurationSec) || (a.routeMeters - b.routeMeters));
 
-      const top4 = ranked.slice(0, 4);
+      // Take top 8 candidates so exact /route/v1 geometry & duration can verify the true fastest route
+      const shortlist = ranked.slice(0, 8);
 
-      await Promise.all(top4.map(async (item) => {
+      await Promise.all(shortlist.map(async (item) => {
         if (item.usedShortcut) return;
         const sLng = state.userLng.toFixed(6);
         const sLat = state.userLat.toFixed(6);
@@ -2598,6 +2589,9 @@
                 if (typeof r.distance === "number" && r.distance > 0) {
                   item.routeMeters = Math.round(r.distance);
                 }
+                if (typeof r.duration === "number" && r.duration > 0) {
+                  item.routeDurationSec = r.duration;
+                }
                 if (r.geometry && Array.isArray(r.geometry.coordinates) && r.geometry.coordinates.length >= 2) {
                   item.routeCoords = r.geometry.coordinates.map(pt => [pt[1], pt[0]]);
                   item.isAirFallback = false;
@@ -2614,7 +2608,9 @@
         }
       }));
 
-      top4.sort(compareHydrantPriorityAndDistance);
+      shortlist.sort((a, b) => (a.routeDurationSec - b.routeDurationSec) || (a.routeMeters - b.routeMeters));
+      const top4 = shortlist.slice(0, 4);
+
       state.computedTop4 = top4;
 
       if (ind) ind.classList.add("hidden");
