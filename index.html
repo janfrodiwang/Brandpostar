@@ -421,7 +421,7 @@
   <main class="flex-1 max-w-2xl w-full mx-auto flex flex-col pb-8">
 
     <!-- KORTSEKTION (ALTID SATELLIT) -->
-    <section class="bg-[#0f172a] shadow-xl border-b border-slate-800">
+    <section class="bg-[#0f172a] pb-3 shadow-xl border-b border-slate-800">
       <div class="bg-[#1e293b]/95 text-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs border-b border-slate-800">
         <div class="flex items-center gap-1.5 min-w-0">
           <span id="routingIndicator" class="hidden font-mono-tabular text-[10px] bg-amber-500/20 text-amber-300 border border-amber-400/40 px-1.5 py-0.5 rounded animate-pulse shrink-0">
@@ -527,62 +527,62 @@
           </div>
         </div>
 
-        <!-- Centrer GPS-knap lige over de kompakte flydende knapper -->
+        <!-- Centrer GPS-knap nederst til højre i kortet -->
         <button id="btnCenterGps" type="button" onclick="requestUserLocation(true)" title="Finn mína GPS-staðseting"
-          class="absolute bottom-28 right-2.5 z-[460] w-9 h-9 rounded-full bg-slate-950/90 hover:bg-slate-900 active:scale-95 shadow-xl border border-slate-600 flex items-center justify-center text-sky-400">
+          class="absolute bottom-3 right-3 z-[460] w-11 h-11 rounded-full bg-slate-950/90 hover:bg-slate-900 active:scale-95 shadow-xl border border-slate-600 flex items-center justify-center text-sky-400">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
             <circle cx="12" cy="12" r="8" stroke-opacity="0.35"></circle>
           </svg>
         </button>
+      </div>
 
-        <!-- KOMPAKTE FLYDENDE KONTROLKNAPPER NEDERST PÅ KORTET -->
-        <div class="absolute inset-x-2.5 bottom-2.5 z-[470] space-y-1.5 pointer-events-none">
-          <!-- Række 1: Fjal/Vís brandpostar + Eg eri á skaðastaði / Fylg GPS aftur -->
-          <div class="grid grid-cols-2 gap-1.5 pointer-events-auto">
-            <button id="btnToggleAllHydrants" type="button" onclick="toggleShowAllHydrants()"
-              class="h-8 px-2 rounded-lg bg-emerald-700/95 border border-emerald-300/80 hover:bg-emerald-600 active:scale-[0.99] text-white font-extrabold text-[11px] flex items-center justify-center gap-1 shadow-lg backdrop-blur-xs transition">
-              <span>👁️</span>
-              <span id="btnToggleAllHydrantsText" class="truncate">Fjal brandpostar</span>
-            </button>
-
-            <button id="btnIncidentToggleTop" type="button" onclick="handleIncidentOrResumeClick()"
-              class="h-8 px-2 rounded-lg bg-amber-500/95 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-black text-[11px] border border-amber-200/80 flex items-center justify-center gap-1 shadow-lg backdrop-blur-xs transition">
-              <span id="btnIncidentToggleTopIcon">🚨</span>
-              <span id="btnIncidentToggleTopText" class="truncate">Eg eri á skaðastaði</span>
-            </button>
-          </div>
-
-          <!-- Række 2: 3-trins ruteknap -->
-          <button id="btnRouteStage" type="button" onclick="cycleRouteDisplayStage()"
-            class="pointer-events-auto w-full h-9 px-3 rounded-lg bg-[#dc2626]/95 hover:bg-red-500 active:scale-[0.99] text-white font-black text-xs border border-red-300/60 flex items-center justify-center gap-1.5 shadow-lg backdrop-blur-xs transition">
-            <span id="btnRouteStageIcon">🧭</span>
-            <span id="btnRouteStageText">Vís leið til tættasta brandpost</span>
+      <!-- KONTROLKNAPPER LIGE UNDER KORTET -->
+      <div class="px-3 pt-2.5 space-y-2">
+        <!-- Række 1: Fjal/Vís brandpostar + Eg eri á skaðastaði / Fylg GPS aftur -->
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnToggleAllHydrants" type="button" onclick="toggleShowAllHydrants()"
+            class="h-10 px-2.5 rounded-xl bg-emerald-700 border-emerald-400 hover:bg-emerald-600 active:scale-[0.99] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-sm transition">
+            <span>👁️</span>
+            <span id="btnToggleAllHydrantsText" class="truncate">Fjal brandpostar</span>
           </button>
 
-          <!-- Række 3: Við bili / Til gongu + Typefilter -->
-          <div class="flex items-center justify-between gap-1.5 pointer-events-auto">
-            <div class="inline-flex rounded-lg bg-[#0f172a]/90 p-0.5 border border-slate-600/80 shadow-lg backdrop-blur-xs shrink-0">
-              <button id="btnModeCar" type="button" onclick="setTravelMode('car')"
-                class="px-2.5 py-1 rounded-md text-[11px] font-extrabold transition flex items-center gap-1 bg-[#dc2626] text-white shadow">
-                <span>🚒</span>
-                <span>Við bili</span>
-              </button>
-              <button id="btnModeWalk" type="button" onclick="setTravelMode('walk')"
-                class="px-2.5 py-1 rounded-md text-[11px] font-extrabold transition flex items-center gap-1 text-slate-200 hover:text-white">
-                <span>🏃</span>
-                <span>Til gongu</span>
-              </button>
-            </div>
+          <button id="btnIncidentToggleTop" type="button" onclick="handleIncidentOrResumeClick()"
+            class="h-10 px-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-black text-xs border border-amber-300/70 flex items-center justify-center gap-1.5 shadow-sm transition">
+            <span id="btnIncidentToggleTopIcon">🚨</span>
+            <span id="btnIncidentToggleTopText" class="truncate">Eg eri á skaðastaði</span>
+          </button>
+        </div>
 
-            <select id="typeFilter" onchange="recomputeAndRender(false)" aria-label="Síla slag"
-              class="h-8 px-2 rounded-lg bg-[#0f172a]/90 text-slate-100 text-[11px] font-bold border border-slate-600/80 shadow-lg backdrop-blur-xs focus:outline-none focus:ring-2 focus:ring-red-500">
-              <option value="ALL">Øll sløg</option>
-              <option value="HYDRANT">Brandpostar</option>
-              <option value="TANK">Tangar / Vatn</option>
-            </select>
+        <!-- Række 2: 3-trins ruteknap -->
+        <button id="btnRouteStage" type="button" onclick="cycleRouteDisplayStage()"
+          class="w-full h-11 px-3.5 rounded-xl bg-[#dc2626] hover:bg-red-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm border border-red-400/50 flex items-center justify-center gap-2 shadow-lg transition">
+          <span id="btnRouteStageIcon">🧭</span>
+          <span id="btnRouteStageText">Vís leið til tættasta brandpost</span>
+        </button>
+
+        <!-- Række 3: Við bili / Til gongu + Typefilter -->
+        <div class="flex items-center justify-between gap-2 pt-0.5">
+          <div class="inline-flex rounded-xl bg-[#1e293b] p-1 border border-slate-700 shrink-0">
+            <button id="btnModeCar" type="button" onclick="setTravelMode('car')"
+              class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 bg-[#dc2626] text-white shadow">
+              <span>🚒</span>
+              <span>Við bili</span>
+            </button>
+            <button id="btnModeWalk" type="button" onclick="setTravelMode('walk')"
+              class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 text-slate-300 hover:text-white">
+              <span>🏃</span>
+              <span>Til gongu</span>
+            </button>
           </div>
+
+          <select id="typeFilter" onchange="recomputeAndRender(false)" aria-label="Síla slag"
+            class="h-9 px-2.5 rounded-xl bg-[#1e293b] text-slate-200 text-xs font-bold border border-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500">
+            <option value="ALL">Øll sløg</option>
+            <option value="HYDRANT">Brandpostar</option>
+            <option value="TANK">Tangar / Vatn</option>
+          </select>
         </div>
       </div>
     </section>
@@ -3469,7 +3469,7 @@
         const topIncIcon = document.getElementById("btnIncidentToggleTopIcon");
         const topIncText = document.getElementById("btnIncidentToggleTopText");
         if (topIncBtn && topIncIcon && topIncText) {
-          topIncBtn.className = "h-8 px-2 rounded-lg bg-amber-500/95 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-black text-[11px] border border-amber-200/80 flex items-center justify-center gap-1 shadow-lg backdrop-blur-xs transition";
+          topIncBtn.className = "h-10 px-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-black text-xs border border-amber-300/70 flex items-center justify-center gap-1.5 shadow-sm transition";
           topIncIcon.textContent = "🚨";
           topIncText.textContent = "Eg eri á skaðastaði";
         }
@@ -3489,7 +3489,7 @@
         const topIncIcon = document.getElementById("btnIncidentToggleTopIcon");
         const topIncText = document.getElementById("btnIncidentToggleTopText");
         if (topIncBtn && topIncIcon && topIncText) {
-          topIncBtn.className = "h-8 px-2 rounded-lg bg-emerald-700/95 hover:bg-emerald-600 active:scale-[0.99] text-white font-extrabold text-[11px] border border-emerald-300/80 flex items-center justify-center gap-1 shadow-lg backdrop-blur-xs transition";
+          topIncBtn.className = "h-10 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-extrabold text-xs border border-emerald-400/60 flex items-center justify-center gap-1.5 shadow-sm transition";
           topIncIcon.textContent = "🔄";
           topIncText.textContent = "Fylg GPS aftur";
         }
