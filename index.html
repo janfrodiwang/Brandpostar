@@ -1678,6 +1678,7 @@
       PATHS: "slokk_gotur_v5",
       REPORTS: "slokk_status_reports_v5",
       PHOTOS: "slokk_hydrant_photos_v5",
+      NOTES: "slokk_hydrant_notes_v5",
       KOMMUNA: "slokk_kommuna_v5",
       SHOW_ALL_PATHS: "slokk_show_all_paths_v5",
       CLOUD_CFG: "slokk_cloud_cfg_v5",
@@ -1692,6 +1693,7 @@
       learnedPaths: [],
       statusReports: {},
       hydrantPhotos: {},
+      hydrantNotes: {},
       pendingReportPhoto: "",
       userLat: 62.0695,
       userLng: -7.3085,
@@ -1917,13 +1919,20 @@
         state.hydrantPhotos = {};
       }
 
+      try {
+        const rawNt = localStorage.getItem(STORAGE_KEYS.NOTES);
+        state.hydrantNotes = rawNt ? JSON.parse(rawNt) : {};
+      } catch (e) {
+        state.hydrantNotes = {};
+      }
+
       const toggleEl = document.getElementById("toggleShowAllPaths");
       if (toggleEl) toggleEl.checked = state.showAllLearnedPaths;
     }
 
-        function hasActualIssueOrStatus(rep) {
+    function hasActualIssueOrStatus(rep) {
       if (!rep) return false;
-      return rep.status === "OUT_OF_SERVICE" || rep.status === "LOW_PRIORITY" || Boolean((rep.note || "").trim());
+      return rep.status === "OUT_OF_SERVICE" || rep.status === "LOW_PRIORITY";
     }
 
         function getHydrantPhotoData(hydrantId) {
@@ -1933,6 +1942,17 @@
       const rep = state.statusReports && state.statusReports[hydrantId];
       if (rep && rep.photo) {
         return { photo: rep.photo, updatedAt: rep.updatedAt || "" };
+      }
+      return null;
+    }
+
+        function getHydrantNoteData(hydrantId) {
+      if (state.hydrantNotes && state.hydrantNotes[hydrantId]) {
+        return state.hydrantNotes[hydrantId];
+      }
+      const rep = state.statusReports && state.statusReports[hydrantId];
+      if (rep && (rep.note || "").trim()) {
+        return { note: rep.note.trim(), updatedAt: rep.updatedAt || "" };
       }
       return null;
     }
@@ -2465,10 +2485,6 @@
     }
 
     function compareHydrantPriorityAndDistance(a, b) {
-      const rankWeight = { OK: 0, LOW_PRIORITY: 1, OUT_OF_SERVICE: 2 };
-      const wa = rankWeight[a.report.status] ?? 0;
-      const wb = rankWeight[b.report.status] ?? 0;
-      if (wa !== wb) return wa - wb;
       return a.routeMeters - b.routeMeters;
     }
 
@@ -2723,24 +2739,23 @@
               ✕
             </div>
           `;
+        } else if (rep.status === "LOW_PRIORITY") {
+          size = [26, 26];
+          anchor = [13, 13];
+          markerHtml = `
+            <div style="width:26px;height:26px;border-radius:9999px;background:#eab308;border:2.5px solid #fef08a;color:#0f172a;font-weight:900;font-size:14px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.9);">
+              !
+            </div>
+          `;
         } else if (isTop4) {
           size = [30, 30];
           anchor = [15, 15];
           const rankNum = rankIdx + 1;
-          const isLowPrio = rep.status === "LOW_PRIORITY";
-          const bg = isLowPrio ? "#b45309" : (rankNum === 1 ? "#dc2626" : "#0f172a");
-          const border = isLowPrio ? "#fde047" : (rankNum === 1 ? "#fef08a" : "#38bdf8");
+          const bg = rankNum === 1 ? "#dc2626" : "#0f172a";
+          const border = rankNum === 1 ? "#fef08a" : "#38bdf8";
           markerHtml = `
             <div style="width:30px;height:30px;border-radius:9999px;background:${bg};border:2.5px solid ${border};color:#ffffff;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.85);">
               ${rankNum}
-            </div>
-          `;
-        } else if (rep.status === "LOW_PRIORITY") {
-          size = [22, 22];
-          anchor = [11, 11];
-          markerHtml = `
-            <div style="width:22px;height:22px;border-radius:9999px;background:#d97706;border:2px solid #fef08a;color:#0f172a;font-weight:900;font-size:11px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.85);">
-              !
             </div>
           `;
         } else {
@@ -2882,22 +2897,29 @@
         prioHint.textContent = "";
       }
 
+      const nData = getHydrantNoteData(id);
+      const effectiveNote = (nData && nData.note) || rep.note || "";
+
       if (hasActualIssueOrStatus(rep)) {
         issueAlert.classList.remove("hidden");
         if (rep.status === "OUT_OF_SERVICE") {
           issueAlert.className = "p-2.5 rounded-xl border border-red-500/50 bg-red-950/40 text-red-100 text-xs space-y-2";
           issueHeadline.textContent = "🚫 Meldaður úr rakstri";
-        } else if (rep.status === "LOW_PRIORITY") {
-          issueAlert.className = "p-2.5 rounded-xl border border-amber-400/50 bg-amber-950/35 text-amber-100 text-xs space-y-2";
-          issueHeadline.textContent = "⚠️ Feilur / Mangul (Lægri raðfesting)";
         } else {
-          issueAlert.className = "p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 text-slate-200 text-xs space-y-2";
-          issueHeadline.textContent = "📋 Viðmerking";
+          issueAlert.className = "p-2.5 rounded-xl border border-amber-400/50 bg-amber-950/35 text-amber-100 text-xs space-y-2";
+          issueHeadline.textContent = "⚠️ Feilur / Mangul";
         }
 
-        issueTimestamp.textContent = rep.updatedAt || "";
-        issueDesc.textContent = rep.note || "";
-        issueDesc.classList.toggle("hidden", !rep.note);
+        issueTimestamp.textContent = rep.updatedAt || (nData && nData.updatedAt) || "";
+        issueDesc.textContent = effectiveNote;
+        issueDesc.classList.toggle("hidden", !effectiveNote);
+      } else if (effectiveNote) {
+        issueAlert.classList.remove("hidden");
+        issueAlert.className = "p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 text-slate-200 text-xs space-y-1.5";
+        issueHeadline.textContent = "📋 Viðmerking";
+        issueTimestamp.textContent = (nData && nData.updatedAt) || "";
+        issueDesc.textContent = effectiveNote;
+        issueDesc.classList.remove("hidden");
       } else {
         issueAlert.classList.add("hidden");
       }
@@ -2937,7 +2959,8 @@
       const radios = document.querySelectorAll('input[name="hydrantStatusRadio"]');
       radios.forEach(r => { r.checked = r.value === rep.status; });
 
-      document.getElementById("reportIssueNoteInput").value = rep.note || "";
+      const nData = getHydrantNoteData(h.id);
+      document.getElementById("reportIssueNoteInput").value = nData ? nData.note : (rep.note || "");
       const pData = getHydrantPhotoData(h.id);
       state.pendingReportPhoto = pData ? pData.photo : "";
 
@@ -3017,15 +3040,24 @@
       const now = new Date();
       const stamp = now.toLocaleDateString("fo-FO") + " " + now.toLocaleTimeString("fo-FO", { hour: "2-digit", minute: "2-digit" });
 
-      if (statusVal === "OK" && !noteVal) {
-        delete state.statusReports[id];
-      } else {
+      if (statusVal === "LOW_PRIORITY" || statusVal === "OUT_OF_SERVICE") {
         state.statusReports[id] = {
           status: statusVal,
           note: noteVal,
           photo: state.pendingReportPhoto || "",
           updatedAt: stamp
         };
+      } else {
+        delete state.statusReports[id];
+      }
+
+      if (noteVal) {
+        state.hydrantNotes[id] = {
+          note: noteVal,
+          updatedAt: stamp
+        };
+      } else {
+        delete state.hydrantNotes[id];
       }
 
       if (state.pendingReportPhoto) {
@@ -3040,8 +3072,10 @@
       try {
         localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(state.statusReports));
         localStorage.setItem(STORAGE_KEYS.PHOTOS, JSON.stringify(state.hydrantPhotos));
+        localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(state.hydrantNotes));
         cloudSaveStatusReport(id, state.statusReports[id] || null);
         cloudSaveHydrantPhoto(id, state.hydrantPhotos[id] || null);
+        cloudSaveHydrantNote(id, state.hydrantNotes[id] || null);
       } catch (e) {
         showToast("Myndin var ov stór til goymslu – royn uttan mynd");
         return;
@@ -4356,6 +4390,21 @@
           (err) => console.warn("Photos snapshot error:", err)
         );
 
+        fbDb.collection("hydrant_notes").onSnapshot(
+          (querySnap) => {
+            const remoteNotes = {};
+            querySnap.forEach(doc => {
+              remoteNotes[doc.id] = doc.data();
+            });
+            state.hydrantNotes = remoteNotes;
+            localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(state.hydrantNotes));
+            if (state.selectedHydrantId && !document.getElementById("selectedDetailCard").classList.contains("hidden")) {
+              showHydrantDetails(state.selectedHydrantId);
+            }
+          },
+          (err) => console.warn("Notes snapshot error:", err)
+        );
+
         fbDb.collection("active_peers").onSnapshot(
           (querySnap) => {
             const remotePeers = {};
@@ -4414,6 +4463,20 @@
         await fbDb.collection("learned_paths").doc(String(id)).delete();
       } catch (e) {
         console.warn("Cloud delete path failed:", e);
+      }
+    }
+
+    async function cloudSaveHydrantNote(hydrantId, noteObjOrNull) {
+      if (!fbDb) return;
+      try {
+        const ref = fbDb.collection("hydrant_notes").doc(String(hydrantId));
+        if (!noteObjOrNull) {
+          await ref.delete();
+        } else {
+          await ref.set(noteObjOrNull);
+        }
+      } catch (e) {
+        console.warn("Cloud save note failed:", e);
       }
     }
 
