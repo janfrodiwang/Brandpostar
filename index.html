@@ -110,6 +110,9 @@
       border-color: rgba(245, 158, 11, 0.85);
     }
   </style>
+  <!-- jsPDF til beinleiðis PDF-útflutning av feil- og mangulfrágreiðing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"
+    onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js';"></script>
 </head>
 <body class="min-h-screen flex flex-col select-none bg-[#0b1120] text-slate-100">
 
@@ -573,6 +576,30 @@
             <option value="TANK">Tangar / Vatn</option>
           </select>
         </div>
+
+        <!-- Skadested / Konstant lokationsopdatering-bjælke -->
+        <div id="incidentStatusBar" class="rounded-xl bg-slate-950/90 border border-emerald-500/40 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+          <div class="min-w-0">
+            <div id="incidentModeBadge" class="font-extrabold text-emerald-300 flex items-center gap-1.5 truncate">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0"></span>
+              <span>Konstant lokatiónsdagføring virkin</span>
+            </div>
+            <div id="incidentSubText" class="text-[10px] text-slate-400 truncate mt-0.5">
+              Fylgir tíni GPS-staðseting, til tú velur skadested
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnSetCurrentAsIncident" type="button" onclick="setCurrentLocationAsIncident()"
+              class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-black text-[10px] shadow transition">
+              🚨 Eg eri á skaðastaði
+            </button>
+            <button id="btnResumeContinuousGps" type="button" onclick="resumeContinuousLocationUpdates()"
+              class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-black text-[10px] shadow transition">
+              🔄 Fylg GPS aftur
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -925,9 +952,14 @@
         <button type="button" onclick="closeModal('issuesOverviewModal')" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
       </div>
       <div id="issuesOverviewList" class="p-4 overflow-y-auto space-y-2.5 flex-1"></div>
-      <div class="p-3 bg-[#090e1a] border-t border-slate-800 text-right">
+      <div class="p-3 bg-[#090e1a] border-t border-slate-800 flex items-center justify-between gap-2">
+        <button type="button" id="btnExportIssuesPdf" onclick="exportIssuesReportPdf()"
+          class="flex-1 py-2.5 px-3.5 rounded-xl bg-[#dc2626] hover:bg-red-500 active:scale-[0.99] text-white font-extrabold text-xs shadow flex items-center justify-center gap-1.5">
+          <span>📄</span>
+          <span>Útflyt PDF-frágreiðing</span>
+        </button>
         <button type="button" onclick="closeModal('issuesOverviewModal')"
-          class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs">
+          class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">
           Lat aftur
         </button>
       </div>
@@ -1653,8 +1685,10 @@
       pendingReportPhoto: "",
       userLat: 62.0695,
       userLng: -7.3085,
-      userLocationLabel: "Sørvágur (Vald staðseting)",
+      userLocationLabel: "Fylgir GPS (Konstant dagføring)",
       gpsLive: false,
+      continuousGpsActive: true,
+      incidentLocked: false,
       travelMode: "car",
       routeStage: "hidden",
       showNearestCards: false,
@@ -2030,14 +2064,8 @@
       }
 
       if (state.pickOnMapActive) {
-        state.userLat = lat;
-        state.userLng = lng;
-        state.gpsLive = false;
-        state.userLocationLabel = "Vald staðseting á korti";
-        state.routeStage = "hidden";
+        setIncidentLocation(lat, lng, `Skadested á korti (${lat.toFixed(4)}°N ${Math.abs(lng).toFixed(4)}°W)`, false);
         togglePickOnMapMode(false);
-        updateUserMarkerOnMap(false);
-        recomputeAndRender(false);
       }
     }
 
@@ -2907,13 +2935,264 @@
               </div>
               <div class="font-extrabold text-xs text-white">Nr. ${escapeHtml(h.nr)} – ${escapeHtml(h.name)} (${escapeHtml(h.kommuna)})</div>
               ${rep.note ? `<div class="text-xs text-slate-300">${escapeHtml(rep.note)}</div>` : ""}
-              ${rep.photo ? `<img src="${rep.photo}" alt="Mynd" class="w-full max-h-32 object-cover rounded-lg border border-slate-800 mt-1" />` : ""}
+              ${(() => {
+                const ph = getHydrantPhotoData(h.id);
+                const src = (ph && ph.photo) || rep.photo || "";
+                return src ? `<img src="${src}" alt="Mynd" class="w-full max-h-32 object-cover rounded-lg border border-slate-800 mt-1" />` : "";
+              })()}
             </div>
           `;
         }).join("");
       }
 
       document.getElementById("issuesOverviewModal").classList.remove("hidden");
+    }
+
+
+    // =========================================================================
+    // 11B. ÚTFLYT FEIL- OG MANGULFRÁGREIÐING SUM PDF (MEÐ MYNDUM & GPS)
+    // =========================================================================
+    async function exportIssuesReportPdf() {
+      const entries = Object.entries(state.statusReports).filter(([, rep]) => hasActualIssueOrStatus(rep));
+      if (entries.length === 0) {
+        showToast("Ongir feilir ella manglar at útflyta");
+        return;
+      }
+
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        // Fallback til browser print view um CDN ikki er tøkt offline
+        openPrintableIssuesFallback(entries);
+        return;
+      }
+
+      const btn = document.getElementById("btnExportIssuesPdf");
+      const origHtml = btn ? btn.innerHTML : "";
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<span>⏳</span><span>Ger PDF...</span>`;
+      }
+
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+        const pageW = doc.internal.pageSize.getWidth();
+        const pageH = doc.internal.pageSize.getHeight();
+        const margin = 14;
+        const contentW = pageW - margin * 2;
+        let y = 14;
+
+        const kObj = getKommunaObj(state.selectedKommuna);
+        const now = new Date();
+        const dateStr = now.toLocaleDateString("fo-FO") + " kl. " + now.toLocaleTimeString("fo-FO", { hour: "2-digit", minute: "2-digit" });
+
+        // Topbjælke / Header
+        doc.setFillColor(15, 23, 42);
+        doc.rect(0, 0, pageW, 28, "F");
+        doc.setFillColor(220, 38, 38);
+        doc.rect(0, 26.5, pageW, 1.5, "F");
+
+        doc.setTextColor(255, 255, 255);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(14);
+        doc.text("SLØKKILIÐIÐ – FEIL- OG MANGULFRÁGREIÐING", margin, 12);
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9.5);
+        doc.setTextColor(226, 232, 240);
+        doc.text(`Kommuna: ${kObj.name}   |   Útskrivað: ${dateStr}`, margin, 20);
+
+        y = 35;
+
+        // Opsummeringsboks
+        const outCount = entries.filter(([, r]) => r.status === "OUT_OF_SERVICE").length;
+        const lowCount = entries.filter(([, r]) => r.status === "LOW_PRIORITY").length;
+        const noteOnlyCount = entries.length - outCount - lowCount;
+
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(203, 213, 225);
+        doc.roundedRect(margin, y, contentW, 13, 2, 2, "FD");
+        doc.setTextColor(15, 23, 42);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9.5);
+        doc.text(
+          `Samlað tal: ${entries.length}   |   Úr rakstri: ${outCount}   |   Lægri raðfesting: ${lowCount}   |   Viðmerkingar: ${noteOnlyCount}`,
+          margin + 4,
+          y + 8
+        );
+        y += 19;
+
+        // Sortér: Úr rakstri først, derefter Lægri raðfesting, derefter Viðmerkingar
+        const statusOrder = { OUT_OF_SERVICE: 0, LOW_PRIORITY: 1, OK: 2 };
+        const sortedEntries = [...entries].sort((a, b) => {
+          const wa = statusOrder[a[1].status] ?? 2;
+          const wb = statusOrder[b[1].status] ?? 2;
+          if (wa !== wb) return wa - wb;
+          const ha = state.hydrants.find(x => x.id === a[0]);
+          const hb = state.hydrants.find(x => x.id === b[0]);
+          return (parseInt(ha?.nr, 10) || 9999) - (parseInt(hb?.nr, 10) || 9999);
+        });
+
+        for (let i = 0; i < sortedEntries.length; i++) {
+          const [hydrantId, rep] = sortedEntries[i];
+          const h = state.hydrants.find(x => x.id === hydrantId);
+          if (!h) continue;
+
+          const phObj = getHydrantPhotoData(h.id);
+          const photoDataUrl = (phObj && phObj.photo) || rep.photo || "";
+          const noteText = (rep.note || "").trim();
+
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(9.5);
+          const wrappedNote = noteText ? doc.splitTextToSize(noteText, contentW - 8) : [];
+          const noteHeight = wrappedNote.length > 0 ? wrappedNote.length * 4.5 + 3 : 0;
+
+          let imgDrawW = 0;
+          let imgDrawH = 0;
+          if (photoDataUrl && photoDataUrl.startsWith("data:image/")) {
+            try {
+              const props = doc.getImageProperties(photoDataUrl);
+              const maxW = 72;
+              const maxH = 48;
+              const ratio = Math.min(maxW / props.width, maxH / props.height);
+              imgDrawW = props.width * ratio;
+              imgDrawH = props.height * ratio;
+            } catch (e) {
+              imgDrawW = 0;
+              imgDrawH = 0;
+            }
+          }
+
+          const cardHeight = 20 + noteHeight + (imgDrawH > 0 ? imgDrawH + 4 : 0);
+
+          if (y + cardHeight > pageH - 14) {
+            doc.addPage();
+            y = 14;
+          }
+
+          // Kortramme
+          doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(203, 213, 225);
+          doc.roundedRect(margin, y, contentW, cardHeight, 2, 2, "FD");
+
+          // Venstre farvebjælke efter alvorlighed
+          if (rep.status === "OUT_OF_SERVICE") {
+            doc.setFillColor(220, 38, 38);
+          } else if (rep.status === "LOW_PRIORITY") {
+            doc.setFillColor(217, 119, 6);
+          } else {
+            doc.setFillColor(2, 132, 199);
+          }
+          doc.rect(margin, y, 2.5, cardHeight, "F");
+
+          // Status-label + Dato
+          const statusText = rep.status === "OUT_OF_SERVICE"
+            ? "ÚR RAKSTRI"
+            : (rep.status === "LOW_PRIORITY" ? "LÆGRI RAÐFESTING (FEILUR / MANGUL)" : "VIÐMERKING");
+
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(8.5);
+          if (rep.status === "OUT_OF_SERVICE") {
+            doc.setTextColor(185, 28, 28);
+          } else if (rep.status === "LOW_PRIORITY") {
+            doc.setTextColor(180, 83, 9);
+          } else {
+            doc.setTextColor(3, 105, 161);
+          }
+          doc.text(statusText, margin + 5, y + 6);
+
+          if (rep.updatedAt) {
+            doc.setFont("helvetica", "normal");
+            doc.setTextColor(100, 116, 139);
+            doc.text(`Skrásett: ${rep.updatedAt}`, pageW - margin - 4, y + 6, { align: "right" });
+          }
+
+          // Brandpost navn, nummer, kommune & koordinater
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(10.5);
+          doc.setTextColor(15, 23, 42);
+          doc.text(`Nr. ${h.nr} – ${h.name}`, margin + 5, y + 12);
+
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(8.5);
+          doc.setTextColor(71, 85, 105);
+          const coordText = `${h.kommuna}   ·   GPS: ${h.lat.toFixed(5)}°N, ${Math.abs(h.lng).toFixed(5)}°W`;
+          doc.text(coordText, margin + 5, y + 17);
+
+          let curY = y + 21;
+
+          if (wrappedNote.length > 0) {
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(9.5);
+            doc.setTextColor(30, 41, 59);
+            doc.text(wrappedNote, margin + 5, curY);
+            curY += wrappedNote.length * 4.5 + 2;
+          }
+
+          if (imgDrawW > 0 && imgDrawH > 0) {
+            try {
+              const fmt = photoDataUrl.includes("image/png") ? "PNG" : "JPEG";
+              doc.addImage(photoDataUrl, fmt, margin + 5, curY, imgDrawW, imgDrawH);
+            } catch (imgErr) {}
+          }
+
+          y += cardHeight + 4;
+        }
+
+        // Sidenumre i bunden
+        const totalPages = doc.internal.getNumberOfPages();
+        for (let p = 1; p <= totalPages; p++) {
+          doc.setPage(p);
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(8);
+          doc.setTextColor(100, 116, 139);
+          doc.text(
+            `Sløkkiliðið – Brandpostar í Føroyum   |   Síða ${p} av ${totalPages}`,
+            pageW / 2,
+            pageH - 7,
+            { align: "center" }
+          );
+        }
+
+        const stampFile = now.toISOString().slice(0, 10);
+        doc.save(`feilir-og-manglar-brandpostar-${stampFile}.pdf`);
+        showToast("PDF-frágreiðing útflytt");
+      } catch (err) {
+        console.error("PDF export error:", err);
+        openPrintableIssuesFallback(entries);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
+      }
+    }
+
+    function openPrintableIssuesFallback(entries) {
+      const w = window.open("", "_blank");
+      if (!w) {
+        showToast("Kundi ikki lata PDF-vindeyga upp");
+        return;
+      }
+      const kObj = getKommunaObj(state.selectedKommuna);
+      const rowsHtml = entries.map(([hydrantId, rep]) => {
+        const h = state.hydrants.find(x => x.id === hydrantId);
+        if (!h) return "";
+        const phObj = getHydrantPhotoData(h.id);
+        const src = (phObj && phObj.photo) || rep.photo || "";
+        const statusLbl = rep.status === "OUT_OF_SERVICE" ? "ÚR RAKSTRI" : (rep.status === "LOW_PRIORITY" ? "LÆGRI RAÐFESTING" : "VIÐMERKING");
+        return `
+          <div style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin-bottom:12px;">
+            <div style="font-weight:bold;color:#b91c1c;font-size:12px;">${statusLbl} — ${escapeHtml(rep.updatedAt || "")}</div>
+            <div style="font-weight:bold;font-size:15px;margin-top:4px;">Nr. ${escapeHtml(h.nr)} – ${escapeHtml(h.name)} (${escapeHtml(h.kommuna)})</div>
+            <div style="font-size:12px;color:#475569;">GPS: ${h.lat.toFixed(5)}°N, ${Math.abs(h.lng).toFixed(5)}°W</div>
+            ${rep.note ? `<p style="margin:8px 0 0;font-size:13px;">${escapeHtml(rep.note)}</p>` : ""}
+            ${src ? `<img src="${src}" style="max-width:260px;max-height:180px;margin-top:8px;border-radius:6px;" />` : ""}
+          </div>
+        `;
+      }).join("");
+
+      w.document.write(`<!DOCTYPE html><html><head><title>Feil- og mangulfrágreiðing</title></head><body style="font-family:sans-serif;padding:20px;"><h2>Sløkkiliðið – Feil- og mangulfrágreiðing (${escapeHtml(kObj.name)})</h2>${rowsHtml}<script>window.print();<\/script></body></html>`);
+      w.document.close();
     }
 
     // =========================================================================
@@ -2981,11 +3260,139 @@
       recomputeAndRender(false);
     }
 
+    let gpsWatchId = null;
+    let lastAutoRecomputeTs = 0;
+
+    function syncIncidentStatusUi() {
+      const bar = document.getElementById("incidentStatusBar");
+      const badge = document.getElementById("incidentModeBadge");
+      const sub = document.getElementById("incidentSubText");
+      const btnSetInc = document.getElementById("btnSetCurrentAsIncident");
+      const btnResume = document.getElementById("btnResumeContinuousGps");
+      const dot = document.getElementById("gpsHeaderDot");
+      const watchBadge = document.getElementById("liveWatchBadge");
+
+      if (!bar || !badge || !sub) return;
+
+      if (!state.incidentLocked && state.continuousGpsActive) {
+        bar.className = "rounded-xl bg-slate-950/90 border border-emerald-500/40 px-3 py-2 flex items-center justify-between gap-2 text-[11px]";
+        badge.className = "font-extrabold text-emerald-300 flex items-center gap-1.5 truncate";
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0"></span><span>Konstant lokatiónsdagføring virkin</span>`;
+        sub.textContent = "Fylgir tíni GPS-staðseting, til tú velur skadested";
+        if (btnSetInc) btnSetInc.classList.remove("hidden");
+        if (btnResume) btnResume.classList.add("hidden");
+        if (dot) dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+        if (watchBadge) {
+          watchBadge.classList.remove("hidden");
+          watchBadge.classList.add("inline-flex");
+        }
+      } else {
+        bar.className = "rounded-xl bg-amber-950/40 border border-amber-400/60 px-3 py-2 flex items-center justify-between gap-2 text-[11px]";
+        badge.className = "font-extrabold text-amber-300 flex items-center gap-1.5 truncate";
+        badge.innerHTML = `<span>🚨</span><span>Skadested valt (GPS-dagføring steðgað)</span>`;
+        sub.textContent = state.userLocationLabel;
+        if (btnSetInc) btnSetInc.classList.add("hidden");
+        if (btnResume) btnResume.classList.remove("hidden");
+        if (dot) dot.className = "w-2 h-2 rounded-full bg-amber-400";
+        if (watchBadge) {
+          watchBadge.classList.add("hidden");
+          watchBadge.classList.remove("inline-flex");
+        }
+      }
+    }
+
+    function setIncidentLocation(lat, lng, label, panMap) {
+      state.incidentLocked = true;
+      state.continuousGpsActive = false;
+      state.gpsLive = false;
+      state.userLat = lat;
+      state.userLng = lng;
+      state.userLocationLabel = label || "Valt skadested";
+      state.routeStage = "hidden";
+
+      syncIncidentStatusUi();
+      updateUserMarkerOnMap(Boolean(panMap));
+      syncRouteStageButton();
+      recomputeAndRender(false);
+      showToast(`Skadested valt: ${state.userLocationLabel}`);
+    }
+
+    function setCurrentLocationAsIncident() {
+      if (!navigator.geolocation) {
+        setIncidentLocation(state.userLat, state.userLng, "Núverandi staðseting (Skadested)", true);
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setIncidentLocation(
+            pos.coords.latitude,
+            pos.coords.longitude,
+            `Núverandi GPS-staðseting (Skadested)`,
+            true
+          );
+        },
+        () => {
+          setIncidentLocation(state.userLat, state.userLng, "Núverandi staðseting (Skadested)", true);
+        },
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 2000 }
+      );
+    }
+
+    function resumeContinuousLocationUpdates() {
+      state.incidentLocked = false;
+      state.continuousGpsActive = true;
+      state.userLocationLabel = "Fylgir GPS (Konstant dagføring)";
+      state.routeStage = "hidden";
+      syncIncidentStatusUi();
+      requestUserLocation(true);
+      showToast("Konstant lokatiónsdagføring virkin aftur");
+    }
+
+    function startContinuousGeolocationWatcher() {
+      if (!navigator.geolocation || typeof navigator.geolocation.watchPosition !== "function") return;
+      if (gpsWatchId !== null) {
+        try { navigator.geolocation.clearWatch(gpsWatchId); } catch (e) {}
+        gpsWatchId = null;
+      }
+
+      gpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          if (state.incidentLocked || !state.continuousGpsActive) return;
+
+          const nextLat = pos.coords.latitude;
+          const nextLng = pos.coords.longitude;
+          const movedMeters = haversineMeters(state.userLat, state.userLng, nextLat, nextLng);
+
+          state.userLat = nextLat;
+          state.userLng = nextLng;
+          state.gpsLive = true;
+          state.userLocationLabel = "Mín GPS-staðseting (Live)";
+
+          syncIncidentStatusUi();
+          updateUserMarkerOnMap(false);
+          syncUiLabels();
+
+          const nowTs = Date.now();
+          if (movedMeters >= 5 && nowTs - lastAutoRecomputeTs > 2500) {
+            lastAutoRecomputeTs = nowTs;
+            recomputeAndRender(false);
+          }
+        },
+        () => {},
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 2000 }
+      );
+    }
+
     function requestUserLocation(manualTrigger) {
       if (!navigator.geolocation) {
         if (manualTrigger) showToast("GPS er ikki tøkt í hesum kaga");
         return;
       }
+
+      if (manualTrigger && !state.incidentLocked) {
+        state.continuousGpsActive = true;
+      }
+      syncIncidentStatusUi();
 
       const gpsText = document.getElementById("gpsStatusText");
       if (manualTrigger && gpsText) gpsText.textContent = "Leitar eftir GPS-staðseting...";
@@ -2995,17 +3402,12 @@
           state.userLat = pos.coords.latitude;
           state.userLng = pos.coords.longitude;
           state.gpsLive = true;
-          state.userLocationLabel = "Mín GPS-staðseting";
+          state.userLocationLabel = state.incidentLocked
+            ? state.userLocationLabel
+            : "Mín GPS-staðseting (Live)";
           state.routeStage = "hidden";
 
-          const dot = document.getElementById("gpsHeaderDot");
-          if (dot) dot.className = "w-2 h-2 rounded-full bg-emerald-400";
-          const watchBadge = document.getElementById("liveWatchBadge");
-          if (watchBadge) {
-            watchBadge.classList.remove("hidden");
-            watchBadge.classList.add("inline-flex");
-          }
-
+          syncIncidentStatusUi();
           updateUserMarkerOnMap(true);
           syncRouteStageButton();
           recomputeAndRender(false);
@@ -3016,8 +3418,10 @@
             showToast("Kundi ikki heinta GPS (kanna loyvi í kaganum)");
           }
         },
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 3000 }
       );
+
+      startContinuousGeolocationWatcher();
     }
 
     function togglePickOnMapMode(forceVal) {
@@ -3142,17 +3546,8 @@
     }
 
     function selectSearchedAddress(lat, lon, label) {
-      state.userLat = lat;
-      state.userLng = lon;
-      state.gpsLive = false;
-      state.userLocationLabel = label;
-      state.routeStage = "hidden";
-
       closeAddressSearchBar();
-      updateUserMarkerOnMap(true);
-      syncRouteStageButton();
-      recomputeAndRender(false);
-      showToast(`Staðseting sett: ${label}`);
+      setIncidentLocation(lat, lon, `Skadested: ${label}`, true);
     }
 
     // =========================================================================
