@@ -2489,7 +2489,7 @@
         .sort((a, b) => a.airMeters - b.airMeters)
         .slice(0, 18);
 
-      // Routing servers per rejsemåde:
+      // Routing servers per rejsemåde (med simpel, stabil og hurtig ruting på kortet):
       // Bilur -> OSRM car (router.project-osrm.org + routing.openstreetmap.de/routed-car)
       // Ganga -> OSRM foot (routing.openstreetmap.de/routed-foot + router.project-osrm.org/route/v1/foot)
       const isWalk = state.travelMode === "walk";
@@ -2514,7 +2514,6 @@
           ];
 
       let osrmDistances = null;
-      let osrmDurations = null;
       const coordStr = [
         `${state.userLng.toFixed(6)},${state.userLat.toFixed(6)}`,
         ...candidates.map(c => `${c.lng.toFixed(6)},${c.lat.toFixed(6)}`)
@@ -2522,54 +2521,40 @@
 
       for (const buildTableUrl of tableUrls) {
         try {
-          const baseTable = buildTableUrl(coordStr);
-          const timedTableUrl = baseTable.replace("annotations=distance", "annotations=distance,duration");
           const controller = new AbortController();
           const tid = setTimeout(() => controller.abort(), 7000);
-          const resp = await fetch(timedTableUrl, { signal: controller.signal });
+          const resp = await fetch(buildTableUrl(coordStr), { signal: controller.signal });
           clearTimeout(tid);
           if (resp.ok) {
             const data = await resp.json();
             if (data && data.distances && data.distances[0]) {
               osrmDistances = data.distances[0].slice(1);
-              if (data.durations && data.durations[0]) {
-                osrmDurations = data.durations[0].slice(1);
-              }
               break;
             }
           }
         } catch (e) {}
       }
 
-      const avgSpeedMps = isWalk ? 1.35 : 8.5;
-
       const ranked = candidates.map((c, idx) => {
         const osrmMeters = osrmDistances && typeof osrmDistances[idx] === "number" && osrmDistances[idx] > 0
           ? Math.round(osrmDistances[idx])
           : Math.round(c.airMeters * 1.35);
 
-        const osrmSec = osrmDurations && typeof osrmDurations[idx] === "number" && osrmDurations[idx] > 0
-          ? osrmDurations[idx]
-          : (osrmMeters / avgSpeedMps);
-
         const shortcut = evaluateLearnedPathShortcut(state.userLat, state.userLng, c.lat, c.lng);
-        const shortcutSec = shortcut ? (shortcut.meters / avgSpeedMps) : Infinity;
-        const useShortcut = shortcut && (shortcutSec < osrmSec || Math.round(shortcut.meters) < osrmMeters);
+        const useShortcut = shortcut && Math.round(shortcut.meters) < osrmMeters;
 
         return {
           ...c,
           routeMeters: useShortcut ? Math.round(shortcut.meters) : osrmMeters,
-          routeDurationSec: useShortcut ? shortcutSec : osrmSec,
           usedShortcut: useShortcut ? shortcut : null,
           routeCoords: useShortcut ? shortcut.coords : null,
           isAirFallback: !useShortcut
         };
-      }).sort((a, b) => (a.routeDurationSec - b.routeDurationSec) || (a.routeMeters - b.routeMeters));
+      }).sort(compareHydrantPriorityAndDistance);
 
-      // Take top 8 candidates so exact /route/v1 geometry & duration can verify the true fastest route
-      const shortlist = ranked.slice(0, 8);
+      const top4 = ranked.slice(0, 4);
 
-      await Promise.all(shortlist.map(async (item) => {
+      await Promise.all(top4.map(async (item) => {
         if (item.usedShortcut) return;
         const sLng = state.userLng.toFixed(6);
         const sLat = state.userLat.toFixed(6);
@@ -2589,9 +2574,6 @@
                 if (typeof r.distance === "number" && r.distance > 0) {
                   item.routeMeters = Math.round(r.distance);
                 }
-                if (typeof r.duration === "number" && r.duration > 0) {
-                  item.routeDurationSec = r.duration;
-                }
                 if (r.geometry && Array.isArray(r.geometry.coordinates) && r.geometry.coordinates.length >= 2) {
                   item.routeCoords = r.geometry.coordinates.map(pt => [pt[1], pt[0]]);
                   item.isAirFallback = false;
@@ -2608,8 +2590,7 @@
         }
       }));
 
-      shortlist.sort((a, b) => (a.routeDurationSec - b.routeDurationSec) || (a.routeMeters - b.routeMeters));
-      const top4 = shortlist.slice(0, 4);
+      top4.sort(compareHydrantPriorityAndDistance);
 
       state.computedTop4 = top4;
 
