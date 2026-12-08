@@ -920,6 +920,64 @@
     </div>
   </div>
 
+  <!-- MODAL: VEL UM GØTAN ER TIL BILUR ELLA GANGA -->
+  <div id="savePathModal" class="hidden fixed inset-0 z-[815] bg-slate-950/85 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+    <div class="bg-[#0f172a] border border-slate-700 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-[#090e1a] border-b border-slate-800 flex items-center justify-between">
+        <h3 class="font-black text-sm uppercase tracking-wide text-amber-400 flex items-center gap-2">
+          <span>✏️</span>
+          <span>Goym gøtu / genveg</span>
+        </h3>
+        <button type="button" onclick="cancelSavePathModal()" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3.5 text-xs text-slate-200">
+        <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 font-mono-tabular text-[11px] text-amber-300 flex items-center justify-between">
+          <span>Longd:</span>
+          <span id="savePathLengthText">0 m · 0 punkt</span>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="savePathNameInput" class="font-bold text-slate-300 block">Navn á gøtu</label>
+          <input type="text" id="savePathNameInput" placeholder="T.d. Trappur millum vegir ella koyrivegur"
+            class="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="font-bold text-slate-300 block">Hvør kann brúka gøtuna?</label>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="flex flex-col items-center gap-1 p-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer has-[:checked]:border-red-400 has-[:checked]:bg-red-950/35 text-center">
+              <input type="radio" name="pathTravelModeRadio" value="car" class="accent-red-500 w-4 h-4" />
+              <span class="text-base">🚒</span>
+              <span class="font-extrabold text-[11px] text-red-200">Bilur</span>
+            </label>
+
+            <label class="flex flex-col items-center gap-1 p-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer has-[:checked]:border-emerald-400 has-[:checked]:bg-emerald-950/35 text-center">
+              <input type="radio" name="pathTravelModeRadio" value="walk" class="accent-emerald-500 w-4 h-4" checked />
+              <span class="text-base">🏃</span>
+              <span class="font-extrabold text-[11px] text-emerald-200">Ganga</span>
+            </label>
+
+            <label class="flex flex-col items-center gap-1 p-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer has-[:checked]:border-sky-400 has-[:checked]:bg-sky-950/35 text-center">
+              <input type="radio" name="pathTravelModeRadio" value="both" class="accent-sky-500 w-4 h-4" />
+              <span class="text-base">🚒+🏃</span>
+              <span class="font-extrabold text-[11px] text-sky-200">Bæði</span>
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="p-3 bg-[#090e1a] border-t border-slate-800 flex items-center justify-between gap-2">
+        <button type="button" onclick="cancelSavePathModal()"
+          class="px-3.5 py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs">
+          Avbrýt
+        </button>
+        <button type="button" onclick="confirmSaveDrawnPath()"
+          class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-lg">
+          ✓ Goym gøtu
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL 1: UMSIT INNLÆRDAR GØTUR -->
   <div id="pathsModal" class="hidden fixed inset-0 z-[800] bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
     <div class="bg-[#0f172a] border border-slate-700 rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
@@ -2131,8 +2189,24 @@
       return sum;
     }
 
+    function getPathTravelMode(p) {
+      return p.travelMode || "walk";
+    }
+
+    function pathAllowsCurrentMode(p) {
+      const pMode = getPathTravelMode(p);
+      return pMode === "both" || pMode === state.travelMode;
+    }
+
+    function getPathModeLabel(p) {
+      const pMode = getPathTravelMode(p);
+      if (pMode === "car") return "🚒 Bilur";
+      if (pMode === "both") return "🚒+🏃 Bilur & Ganga";
+      return "🏃 Ganga";
+    }
+
     function evaluateLearnedPathShortcut(startLat, startLng, endLat, endLng) {
-      const paths = getFilteredLearnedPaths();
+      const paths = getFilteredLearnedPaths().filter(p => pathAllowsCurrentMode(p));
       let best = null;
 
       paths.forEach(p => {
@@ -2207,34 +2281,56 @@
         .sort((a, b) => a.airMeters - b.airMeters)
         .slice(0, 18);
 
-      const profile = state.travelMode === "walk" ? "foot" : "driving";
+      // Routing servers per rejsemåde:
+      // Bilur -> OSRM car (router.project-osrm.org + routing.openstreetmap.de/routed-car)
+      // Ganga -> OSRM foot (routing.openstreetmap.de/routed-foot + router.project-osrm.org/route/v1/foot)
+      const isWalk = state.travelMode === "walk";
+      const tableUrls = isWalk
+        ? [
+            (coords) => `https://routing.openstreetmap.de/routed-foot/table/v1/foot/${coords}?sources=0&annotations=distance`,
+            (coords) => `https://router.project-osrm.org/table/v1/foot/${coords}?sources=0&annotations=distance`
+          ]
+        : [
+            (coords) => `https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&annotations=distance`,
+            (coords) => `https://routing.openstreetmap.de/routed-car/table/v1/driving/${coords}?sources=0&annotations=distance`
+          ];
+
+      const routeUrls = isWalk
+        ? [
+            (sLng, sLat, dLng, dLat) => `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${sLng},${sLat};${dLng},${dLat}?overview=full&geometries=geojson`,
+            (sLng, sLat, dLng, dLat) => `https://router.project-osrm.org/route/v1/foot/${sLng},${sLat};${dLng},${dLat}?overview=full&geometries=geojson`
+          ]
+        : [
+            (sLng, sLat, dLng, dLat) => `https://router.project-osrm.org/route/v1/driving/${sLng},${sLat};${dLng},${dLat}?overview=full&geometries=geojson`,
+            (sLng, sLat, dLng, dLat) => `https://routing.openstreetmap.de/routed-car/route/v1/driving/${sLng},${sLat};${dLng},${dLat}?overview=full&geometries=geojson`
+          ];
+
       let osrmDistances = null;
+      const coordStr = [
+        `${state.userLng.toFixed(6)},${state.userLat.toFixed(6)}`,
+        ...candidates.map(c => `${c.lng.toFixed(6)},${c.lat.toFixed(6)}`)
+      ].join(";");
 
-      try {
-        const coordStr = [
-          `${state.userLng.toFixed(6)},${state.userLat.toFixed(6)}`,
-          ...candidates.map(c => `${c.lng.toFixed(6)},${c.lat.toFixed(6)}`)
-        ].join(";");
-
-        const url = `https://router.project-osrm.org/table/v1/${profile}/${coordStr}?sources=0&annotations=distance`;
-        const controller = new AbortController();
-        const tid = setTimeout(() => controller.abort(), 3500);
-        const resp = await fetch(url, { signal: controller.signal });
-        clearTimeout(tid);
-        if (resp.ok) {
-          const data = await resp.json();
-          if (data && data.distances && data.distances[0]) {
-            osrmDistances = data.distances[0].slice(1);
+      for (const buildTableUrl of tableUrls) {
+        try {
+          const controller = new AbortController();
+          const tid = setTimeout(() => controller.abort(), 7000);
+          const resp = await fetch(buildTableUrl(coordStr), { signal: controller.signal });
+          clearTimeout(tid);
+          if (resp.ok) {
+            const data = await resp.json();
+            if (data && data.distances && data.distances[0]) {
+              osrmDistances = data.distances[0].slice(1);
+              break;
+            }
           }
-        }
-      } catch (e) {
-        osrmDistances = null;
+        } catch (e) {}
       }
 
       const ranked = candidates.map((c, idx) => {
         const osrmMeters = osrmDistances && typeof osrmDistances[idx] === "number" && osrmDistances[idx] > 0
           ? Math.round(osrmDistances[idx])
-          : Math.round(c.airMeters * 1.25);
+          : Math.round(c.airMeters * 1.35);
 
         const shortcut = evaluateLearnedPathShortcut(state.userLat, state.userLng, c.lat, c.lng);
         const useShortcut = shortcut && Math.round(shortcut.meters) < osrmMeters;
@@ -2243,7 +2339,8 @@
           ...c,
           routeMeters: useShortcut ? Math.round(shortcut.meters) : osrmMeters,
           usedShortcut: useShortcut ? shortcut : null,
-          routeCoords: useShortcut ? shortcut.coords : [[state.userLat, state.userLng], [c.lat, c.lng]]
+          routeCoords: useShortcut ? shortcut.coords : null,
+          isAirFallback: !useShortcut
         };
       }).sort(compareHydrantPriorityAndDistance);
 
@@ -2251,25 +2348,38 @@
 
       await Promise.all(top4.map(async (item) => {
         if (item.usedShortcut) return;
-        try {
-          const rUrl = `https://router.project-osrm.org/route/v1/${profile}/${state.userLng.toFixed(6)},${state.userLat.toFixed(6)};${item.lng.toFixed(6)},${item.lat.toFixed(6)}?overview=full&geometries=geojson`;
-          const controller = new AbortController();
-          const tid = setTimeout(() => controller.abort(), 3500);
-          const rResp = await fetch(rUrl, { signal: controller.signal });
-          clearTimeout(tid);
-          if (rResp.ok) {
-            const rData = await rResp.json();
-            if (rData && rData.routes && rData.routes[0]) {
-              const r = rData.routes[0];
-              if (typeof r.distance === "number" && r.distance > 0) {
-                item.routeMeters = Math.round(r.distance);
-              }
-              if (r.geometry && Array.isArray(r.geometry.coordinates)) {
-                item.routeCoords = r.geometry.coordinates.map(pt => [pt[1], pt[0]]);
+        const sLng = state.userLng.toFixed(6);
+        const sLat = state.userLat.toFixed(6);
+        const dLng = item.lng.toFixed(6);
+        const dLat = item.lat.toFixed(6);
+
+        for (const buildRouteUrl of routeUrls) {
+          try {
+            const controller = new AbortController();
+            const tid = setTimeout(() => controller.abort(), 8000);
+            const rResp = await fetch(buildRouteUrl(sLng, sLat, dLng, dLat), { signal: controller.signal });
+            clearTimeout(tid);
+            if (rResp.ok) {
+              const rData = await rResp.json();
+              if (rData && rData.routes && rData.routes[0]) {
+                const r = rData.routes[0];
+                if (typeof r.distance === "number" && r.distance > 0) {
+                  item.routeMeters = Math.round(r.distance);
+                }
+                if (r.geometry && Array.isArray(r.geometry.coordinates) && r.geometry.coordinates.length >= 2) {
+                  item.routeCoords = r.geometry.coordinates.map(pt => [pt[1], pt[0]]);
+                  item.isAirFallback = false;
+                  break;
+                }
               }
             }
-          }
-        } catch (e) {}
+          } catch (e) {}
+        }
+
+        if (!item.routeCoords) {
+          item.routeCoords = [[state.userLat, state.userLng], [item.lat, item.lng]];
+          item.isAirFallback = true;
+        }
       }));
 
       top4.sort(compareHydrantPriorityAndDistance);
@@ -2331,11 +2441,14 @@
 
       getFilteredLearnedPaths().forEach(p => {
         if (!p.points || p.points.length < 2) return;
-        if (state.showAllLearnedPaths || activeShortcutIds.has(p.id)) {
+        const isActiveForMode = activeShortcutIds.has(p.id) && pathAllowsCurrentMode(p);
+        if (state.showAllLearnedPaths || isActiveForMode) {
+          const pMode = getPathTravelMode(p);
+          const strokeColor = pMode === "car" ? "#ef4444" : (pMode === "both" ? "#38bdf8" : "#f59e0b");
           L.polyline(p.points, {
-            color: "#f59e0b",
+            color: strokeColor,
             weight: 4,
-            dashArray: "6, 6",
+            dashArray: pMode === "car" ? null : "6, 6",
             opacity: 0.9
           }).addTo(pathsLayer);
         }
@@ -2344,25 +2457,31 @@
       // 2. Ruter efter 3-trins tilstand
       const boundsPoints = [[state.userLat, state.userLng]];
 
+      const walkMode = state.travelMode === "walk";
       if (state.routeStage === "nearest" && state.computedTop4[0]) {
         const first = state.computedTop4[0];
-        L.polyline(first.routeCoords, {
-          color: "#ef4444",
-          weight: 5,
-          opacity: 0.95
-        }).addTo(routesLayer);
-        first.routeCoords.forEach(pt => boundsPoints.push(pt));
+        if (first.routeCoords && first.routeCoords.length >= 2) {
+          L.polyline(first.routeCoords, {
+            color: walkMode ? "#10b981" : "#ef4444",
+            weight: 5,
+            dashArray: first.isAirFallback ? "4, 8" : (walkMode ? "8, 5" : null),
+            opacity: 0.95
+          }).addTo(routesLayer);
+          first.routeCoords.forEach(pt => boundsPoints.push(pt));
+        }
       } else if (state.routeStage === "alternatives") {
         for (let i = state.computedTop4.length - 1; i >= 0; i--) {
           const item = state.computedTop4[i];
           const isFirst = i === 0;
-          L.polyline(item.routeCoords, {
-            color: isFirst ? "#ef4444" : "#38bdf8",
-            weight: isFirst ? 5 : 4,
-            dashArray: isFirst ? null : "7, 7",
-            opacity: isFirst ? 0.96 : 0.82
-          }).addTo(routesLayer);
-          item.routeCoords.forEach(pt => boundsPoints.push(pt));
+          if (item.routeCoords && item.routeCoords.length >= 2) {
+            L.polyline(item.routeCoords, {
+              color: isFirst ? (walkMode ? "#10b981" : "#ef4444") : "#38bdf8",
+              weight: isFirst ? 5 : 4,
+              dashArray: item.isAirFallback ? "4, 8" : (isFirst ? (walkMode ? "8, 5" : null) : "7, 7"),
+              opacity: isFirst ? 0.96 : 0.82
+            }).addTo(routesLayer);
+            item.routeCoords.forEach(pt => boundsPoints.push(pt));
+          }
         }
       }
 
@@ -2790,7 +2909,6 @@
 
     function setTravelMode(mode) {
       state.travelMode = mode;
-      state.routeStage = "hidden";
       const btnCar = document.getElementById("btnModeCar");
       const btnWalk = document.getElementById("btnModeWalk");
       if (mode === "car") {
@@ -3026,12 +3144,38 @@
         showToast("Set í minsta lagi 2 punkt á kortið");
         return;
       }
-      const name = prompt("Navn á gøtu / genvegi (t.d. Trappur millum vegir):", `Gøta #${state.learnedPaths.length + 1}`);
-      if (!name) return;
+      const lenM = Math.round(pathLengthMeters(state.drawPoints));
+      document.getElementById("savePathLengthText").textContent = `${lenM} m · ${state.drawPoints.length} punkt`;
+      document.getElementById("savePathNameInput").value = `Gøta #${state.learnedPaths.length + 1}`;
+
+      const defaultMode = state.travelMode === "car" ? "car" : "walk";
+      const radios = document.querySelectorAll('input[name="pathTravelModeRadio"]');
+      radios.forEach(r => { r.checked = r.value === defaultMode; });
+
+      document.getElementById("savePathModal").classList.remove("hidden");
+      setTimeout(() => {
+        const inp = document.getElementById("savePathNameInput");
+        if (inp) {
+          inp.focus();
+          inp.select();
+        }
+      }, 60);
+    }
+
+    function cancelSavePathModal() {
+      document.getElementById("savePathModal").classList.add("hidden");
+    }
+
+    function confirmSaveDrawnPath() {
+      if (state.drawPoints.length < 2) return;
+      const nameVal = document.getElementById("savePathNameInput").value.trim() || `Gøta #${state.learnedPaths.length + 1}`;
+      const checkedRadio = document.querySelector('input[name="pathTravelModeRadio"]:checked');
+      const modeVal = checkedRadio ? checkedRadio.value : (state.travelMode === "car" ? "car" : "walk");
 
       const newPathObj = {
         id: "PATH-" + Date.now(),
-        name: name.trim(),
+        name: nameVal,
+        travelMode: modeVal,
         kommuna: state.selectedKommuna === "ALL" ? "Sørvágs Kommuna" : state.selectedKommuna,
         points: [...state.drawPoints],
         lengthMeters: Math.round(pathLengthMeters(state.drawPoints))
@@ -3040,9 +3184,27 @@
 
       localStorage.setItem(STORAGE_KEYS.PATHS, JSON.stringify(state.learnedPaths));
       cloudSaveLearnedPath(newPathObj);
+      cancelSavePathModal();
       cancelDrawingMode();
       recomputeAndRender(false);
-      showToast(`Gøta "${name.trim()}" goymd`);
+      showToast(`Gøta "${nameVal}" goymd (${getPathModeLabel(newPathObj)})`);
+    }
+
+    function cycleLearnedPathMode(id) {
+      requirePin(() => {
+        const idx = state.learnedPaths.findIndex(p => p.id === id);
+        if (idx === -1) return;
+        const order = ["walk", "car", "both"];
+        const cur = getPathTravelMode(state.learnedPaths[idx]);
+        const next = order[(order.indexOf(cur) + 1) % order.length];
+        const updated = { ...state.learnedPaths[idx], travelMode: next };
+        state.learnedPaths[idx] = updated;
+        localStorage.setItem(STORAGE_KEYS.PATHS, JSON.stringify(state.learnedPaths));
+        cloudSaveLearnedPath(updated);
+        openPathsModal();
+        recomputeAndRender(false);
+        showToast(`Gøta sett til: ${getPathModeLabel(updated)}`);
+      });
     }
 
     function toggleShowAllLearnedPaths(checked) {
@@ -3133,14 +3295,23 @@
         } else {
           box.innerHTML = list.map(p => `
             <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-2">
-              <div>
-                <div class="font-extrabold text-xs text-white">${escapeHtml(p.name)}</div>
-                <div class="text-[11px] text-slate-400 font-mono-tabular">${p.lengthMeters || Math.round(pathLengthMeters(p.points))} m · ${p.kommuna}</div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-extrabold text-xs text-white truncate">${escapeHtml(p.name)}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">${escapeHtml(getPathModeLabel(p))}</span>
+                </div>
+                <div class="text-[11px] text-slate-400 font-mono-tabular mt-0.5">${p.lengthMeters || Math.round(pathLengthMeters(p.points))} m · ${p.kommuna}</div>
               </div>
-              <button type="button" onclick="deleteLearnedPath('${p.id}')"
-                class="px-2.5 py-1.5 rounded-lg bg-red-950 hover:bg-red-900 text-red-200 border border-red-800 text-xs font-bold">
-                Strika
-              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="cycleLearnedPathMode('${p.id}')"
+                  class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-200 border border-slate-600 text-xs font-bold">
+                  Skift
+                </button>
+                <button type="button" onclick="deleteLearnedPath('${p.id}')"
+                  class="px-2.5 py-1.5 rounded-lg bg-red-950 hover:bg-red-900 text-red-200 border border-red-800 text-xs font-bold">
+                  Strika
+                </button>
+              </div>
             </div>
           `).join("");
         }
