@@ -177,11 +177,19 @@
     <!-- TAKTISK STATUSLINJE UNDER TOPBJÆLKEN -->
     <div class="bg-[#1e293b]/95 text-slate-200 text-xs px-3 py-1 border-t border-slate-700/80">
       <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
-        <span id="gpsStatusText" class="truncate text-[11px] font-medium text-slate-300">
-          Vald staðseting · Fylgisveinakort
-        </span>
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="gpsStatusText" class="truncate text-[11px] font-medium text-slate-300">
+            Vald staðseting · Fylgisveinakort
+          </span>
+          <span id="detectedKommunaPill" class="font-mono-tabular text-[10px] font-bold bg-sky-950/90 text-sky-300 border border-sky-700/60 px-2 py-0.5 rounded truncate shrink-0">
+            📍 Sørvágs Kommuna
+          </span>
+        </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <span id="headerGpsCoord" class="font-mono-tabular text-[10px] text-amber-300 bg-slate-950/90 border border-slate-700 px-2 py-0.5 rounded max-w-[155px] truncate">
+          <span id="peersOnlineBadge" class="hidden font-mono-tabular text-[10px] font-extrabold bg-emerald-950/90 text-emerald-300 border border-emerald-700/60 px-2 py-0.5 rounded shrink-0">
+            👥 0
+          </span>
+          <span id="headerGpsCoord" class="font-mono-tabular text-[10px] text-amber-300 bg-slate-950/90 border border-slate-700 px-2 py-0.5 rounded max-w-[130px] truncate">
             62.0695°N 07.3085°W
           </span>
           <span id="hydrantCountBadge" class="font-mono-tabular bg-slate-900 text-slate-200 border border-slate-700 font-bold px-2 py-0.5 rounded text-[10px]">
@@ -1673,7 +1681,9 @@
       KOMMUNA: "slokk_kommuna_v5",
       SHOW_ALL_PATHS: "slokk_show_all_paths_v5",
       CLOUD_CFG: "slokk_cloud_cfg_v5",
-      PIN_CODE: "slokk_pin_code_v5"
+      PIN_CODE: "slokk_pin_code_v5",
+      PEER_ID: "slokk_peer_id_v5",
+      PEER_LABEL: "slokk_peer_label_v5"
     };
 
     let state = {
@@ -1701,7 +1711,11 @@
       drawPoints: [],
       computedTop4: [],
       selectedHydrantId: null,
-      pinUnlocked: false
+      pinUnlocked: false,
+      peerId: "",
+      peerLabel: "",
+      detectedKommuna: "Sørvágs Kommuna",
+      peers: {}
     };
 
     let pendingPinCallback = null;
@@ -1841,6 +1855,7 @@
       syncNearestToggleButton();
       syncAllHydrantsToggleButton();
       syncIncidentStatusUi();
+      refreshDetectedKommunaUi();
       initLeafletMapWithRetry(0);
       initFirebaseLiveSync();
     }
@@ -2005,6 +2020,7 @@
         pathsLayer = L.layerGroup().addTo(map);
         routesLayer = L.layerGroup().addTo(map);
         hydrantsLayer = L.layerGroup().addTo(map);
+        peersLayer = L.layerGroup().addTo(map);
         drawLayer = L.layerGroup().addTo(map);
 
         updateUserMarkerOnMap(false);
@@ -2019,6 +2035,137 @@
       } catch (err) {
         console.error("Kortfejl:", err);
       }
+    }
+
+    
+    let peersLayer = null;
+    let peerHeartbeatTimer = null;
+    let lastPeerPushTs = 0;
+
+    function getOrCreatePeerId() {
+      let pid = localStorage.getItem(STORAGE_KEYS.PEER_ID);
+      if (!pid) {
+        pid = "BR-" + Math.random().toString(36).substring(2, 6).toUpperCase() + "-" + Date.now().toString(36).slice(-3).toUpperCase();
+        localStorage.setItem(STORAGE_KEYS.PEER_ID, pid);
+      }
+      state.peerId = pid;
+      let plabel = localStorage.getItem(STORAGE_KEYS.PEER_LABEL);
+      if (!plabel) {
+        plabel = "Lið #" + pid.slice(-4);
+        localStorage.setItem(STORAGE_KEYS.PEER_LABEL, plabel);
+      }
+      state.peerLabel = plabel;
+      return pid;
+    }
+
+    function detectKommunaFromLatLng(lat, lng) {
+      let bestMatch = null;
+      let bestDist = Infinity;
+
+      for (const k of FAROE_KOMMUNUR) {
+        if (!k || k.id === "ALL" || !Array.isArray(k.bounds) || !Array.isArray(k.center)) continue;
+        const [minLon, minLat, maxLon, maxLat] = k.bounds;
+        const inside = lat >= minLat && lat <= maxLat && lng >= minLon && lng <= maxLon;
+        const d = haversineMeters(lat, lng, k.center[0], k.center[1]);
+        if (inside && d < bestDist) {
+          bestDist = d;
+          bestMatch = k.name;
+        }
+      }
+
+      if (bestMatch) return bestMatch;
+
+      for (const k of FAROE_KOMMUNUR) {
+        if (!k || k.id === "ALL" || !Array.isArray(k.center)) continue;
+        const d = haversineMeters(lat, lng, k.center[0], k.center[1]);
+        if (d < bestDist) {
+          bestDist = d;
+          bestMatch = k.name;
+        }
+      }
+
+      return bestMatch || "Sørvágs Kommuna";
+    }
+
+    function refreshDetectedKommunaUi() {
+      const detected = detectKommunaFromLatLng(state.userLat, state.userLng);
+      state.detectedKommuna = detected;
+      const pill = document.getElementById("detectedKommunaPill");
+      if (pill) {
+        pill.textContent = `📍 ${detected}`;
+      }
+    }
+
+    function renderPeerMarkers() {
+      const badge = document.getElementById("peersOnlineBadge");
+      const now = Date.now();
+      const activePeers = Object.values(state.peers || {}).filter(p => {
+        if (!p || typeof p.lat !== "number" || typeof p.lng !== "number") return false;
+        if (p.peerId === state.peerId) return false;
+        const ts = p.updatedAtMs || 0;
+        return (now - ts) < 120000;
+      });
+
+      if (badge) {
+        if (activePeers.length > 0) {
+          badge.textContent = `👥 ${activePeers.length}`;
+          badge.classList.remove("hidden");
+        } else {
+          badge.classList.add("hidden");
+        }
+      }
+
+      if (!map || !peersLayer || typeof L === "undefined") return;
+      peersLayer.clearLayers();
+
+      activePeers.forEach(p => {
+        const pKommuna = p.kommuna || detectKommunaFromLatLng(p.lat, p.lng);
+        const peerHtml = `
+          <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);pointer-events:auto;">
+            <div style="background:#0f172a;color:#34d399;border:1.5px solid #10b981;border-radius:8px;padding:1px 6px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.85);">
+              ${escapeHtml(p.label || "Lið")}
+            </div>
+            <div style="width:14px;height:14px;border-radius:9999px;background:#10b981;border:2.5px solid #ffffff;margin-top:2px;box-shadow:0 2px 6px rgba(0,0,0,0.85);"></div>
+          </div>
+        `;
+        const icon = L.divIcon({
+          html: peerHtml,
+          className: "",
+          iconSize: [0, 0],
+          iconAnchor: [0, 0]
+        });
+        const m = L.marker([p.lat, p.lng], { icon, zIndexOffset: 900 }).addTo(peersLayer);
+        m.bindPopup(`<div style="font-size:12px;color:#0f172a;"><strong>${escapeHtml(p.label || "Lið")}</strong><br/>Kommuna: ${escapeHtml(pKommuna)}<br/>GPS: ${p.lat.toFixed(4)}°N ${Math.abs(p.lng).toFixed(4)}°W</div>`);
+      });
+    }
+
+    async function cloudPublishPeerPresence(force) {
+      if (!fbDb) return;
+      const now = Date.now();
+      if (!force && (now - lastPeerPushTs) < 8000) return;
+      lastPeerPushTs = now;
+      getOrCreatePeerId();
+      const detected = detectKommunaFromLatLng(state.userLat, state.userLng);
+      try {
+        await fbDb.collection("active_peers").doc(state.peerId).set({
+          peerId: state.peerId,
+          label: state.peerLabel,
+          lat: Number(state.userLat.toFixed(6)),
+          lng: Number(state.userLng.toFixed(6)),
+          kommuna: detected,
+          updatedAtMs: now
+        });
+      } catch (e) {}
+    }
+
+    function startPeerPresenceHeartbeat() {
+      getOrCreatePeerId();
+      cloudPublishPeerPresence(true);
+      if (peerHeartbeatTimer) clearInterval(peerHeartbeatTimer);
+      peerHeartbeatTimer = setInterval(() => {
+        cloudPublishPeerPresence(false);
+        renderPeerMarkers();
+      }, 15000);
     }
 
     function updateUserMarkerOnMap(panToUser) {
@@ -3769,6 +3916,8 @@
       if (el) {
         el.textContent = `${state.userLat.toFixed(4)}°N ${Math.abs(state.userLng).toFixed(4)}°W`;
       }
+      refreshDetectedKommunaUi();
+      cloudPublishPeerPresence(false);
     }
 
     function openPathsModal() {
@@ -4206,6 +4355,20 @@
           },
           (err) => console.warn("Photos snapshot error:", err)
         );
+
+        fbDb.collection("active_peers").onSnapshot(
+          (querySnap) => {
+            const remotePeers = {};
+            querySnap.forEach(doc => {
+              remotePeers[doc.id] = doc.data();
+            });
+            state.peers = remotePeers;
+            renderPeerMarkers();
+          },
+          (err) => console.warn("Peers snapshot error:", err)
+        );
+
+        startPeerPresenceHeartbeat();
 
       } catch (e) {
         console.error("Firebase init error:", e);
