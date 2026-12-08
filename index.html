@@ -1847,6 +1847,11 @@
       if (toggleEl) toggleEl.checked = state.showAllLearnedPaths;
     }
 
+        function hasActualIssueOrStatus(rep) {
+      if (!rep) return false;
+      return rep.status === "OUT_OF_SERVICE" || rep.status === "LOW_PRIORITY" || Boolean((rep.note || "").trim());
+    }
+
     function getHydrantReport(hydrantId) {
       return state.statusReports[hydrantId] || { status: "OK", note: "", photo: "", updatedAt: "" };
     }
@@ -2664,7 +2669,7 @@
         prioHint.textContent = "";
       }
 
-      if (rep.status !== "OK" || rep.note || rep.photo) {
+      if (hasActualIssueOrStatus(rep)) {
         issueAlert.classList.remove("hidden");
         if (rep.status === "OUT_OF_SERVICE") {
           issueAlert.className = "p-2.5 rounded-xl border border-red-500/50 bg-red-950/40 text-red-100 text-xs space-y-2";
@@ -2674,7 +2679,7 @@
           issueHeadline.textContent = "⚠️ Feilur / Mangul (Lægri raðfesting)";
         } else {
           issueAlert.className = "p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 text-slate-200 text-xs space-y-2";
-          issueHeadline.textContent = "📋 Viðmerking / Mynd";
+          issueHeadline.textContent = "📋 Viðmerking";
         }
 
         issueTimestamp.textContent = rep.updatedAt || "";
@@ -2790,7 +2795,7 @@
       const statusVal = selectedRadio ? selectedRadio.value : "OK";
       const noteVal = document.getElementById("reportIssueNoteInput").value.trim();
 
-      if (statusVal === "OK" && !noteVal && !state.pendingReportPhoto) {
+      if (statusVal === "OK" && !noteVal) {
         delete state.statusReports[id];
       } else {
         const now = new Date();
@@ -2825,7 +2830,7 @@
 
     function openIssuesOverviewModal() {
       const listEl = document.getElementById("issuesOverviewList");
-      const entries = Object.entries(state.statusReports);
+      const entries = Object.entries(state.statusReports).filter(([, rep]) => hasActualIssueOrStatus(rep));
 
       if (entries.length === 0) {
         listEl.innerHTML = `<div class="text-center text-xs text-slate-400 py-6">Ongir brandpostar eru skrásettir við feili ella úr rakstri.</div>`;
@@ -3263,7 +3268,7 @@
       const kObj = getKommunaObj(state.selectedKommuna);
       const filteredH = getFilteredHydrants();
       const filteredP = getFilteredLearnedPaths();
-      const issueCount = Object.keys(state.statusReports).length;
+      const issueCount = Object.values(state.statusReports).filter(hasActualIssueOrStatus).length;
 
       document.getElementById("headerKommunaText").textContent = kObj.name;
       document.getElementById("mapLayerTitle").textContent = `Brandpostar í ${kObj.name}`;
