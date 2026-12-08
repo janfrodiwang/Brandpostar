@@ -879,16 +879,22 @@
           <label class="font-extrabold uppercase tracking-wider text-[11px] text-slate-400 block">
             3. Legg mynd inn (myndatól ella myndasavn)
           </label>
-          <div class="flex items-center gap-2">
-            <label class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-extrabold text-xs text-center cursor-pointer flex items-center justify-center gap-2">
+          <div class="grid grid-cols-2 gap-2">
+            <label class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-extrabold text-xs text-center cursor-pointer flex items-center justify-center gap-1.5">
               <span>📷</span>
-              <span>Tak mynd / Vel mynd</span>
+              <span>Tak mynd</span>
               <input type="file" id="reportPhotoInput" accept="image/*" capture="environment" onchange="handleReportPhotoSelected(this)" class="hidden" />
             </label>
-            <button type="button" id="btnRemoveReportPhoto" onclick="clearReportPhoto()" class="hidden px-3 py-2.5 rounded-xl bg-red-950 hover:bg-red-900 border border-red-800 text-red-200 font-bold text-xs">
-              Strika mynd
-            </button>
+
+            <label class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-extrabold text-xs text-center cursor-pointer flex items-center justify-center gap-1.5">
+              <span>🖼️</span>
+              <span>Vel úr myndasavni</span>
+              <input type="file" id="reportGalleryInput" accept="image/*" onchange="handleReportPhotoSelected(this)" class="hidden" />
+            </label>
           </div>
+          <button type="button" id="btnRemoveReportPhoto" onclick="clearReportPhoto()" class="hidden w-full py-2 px-3 rounded-xl bg-red-950 hover:bg-red-900 border border-red-800 text-red-200 font-bold text-xs">
+            Strika mynd
+          </button>
           <div id="reportPhotoPreviewWrap" class="hidden pt-1">
             <img id="reportPhotoPreviewImg" src="" alt="Forhåndsvisning" class="w-full max-h-44 object-cover rounded-xl border border-slate-700" />
           </div>
@@ -2816,6 +2822,8 @@
       state.pendingReportPhoto = "";
       const inp = document.getElementById("reportPhotoInput");
       if (inp) inp.value = "";
+      const galInp = document.getElementById("reportGalleryInput");
+      if (galInp) galInp.value = "";
       document.getElementById("reportPhotoPreviewImg").src = "";
       document.getElementById("reportPhotoPreviewWrap").classList.add("hidden");
       document.getElementById("btnRemoveReportPhoto").classList.add("hidden");
