@@ -623,7 +623,15 @@
           <span id="detailIssueTimestamp" class="font-mono-tabular text-[10px] opacity-80"></span>
         </div>
         <p id="detailIssueDescription" class="leading-snug"></p>
-        <img id="detailIssuePhoto" src="" alt="Mynd av brandposti" class="hidden w-full max-h-48 object-cover rounded-lg border border-slate-700/80" />
+      </div>
+
+      <!-- Billede på brandposten (vises uafhængigt af fejl/mangellisten) -->
+      <div id="detailPhotoBox" class="hidden rounded-xl bg-slate-950/90 border border-slate-800 p-2 space-y-1.5">
+        <div class="flex items-center justify-between text-[10px] text-slate-400 font-bold">
+          <span>📷 Mynd av brandposti</span>
+          <span id="detailPhotoStamp" class="font-mono-tabular"></span>
+        </div>
+        <img id="detailIssuePhoto" src="" alt="Mynd av brandposti" class="w-full max-h-48 object-cover rounded-lg border border-slate-800" />
       </div>
 
       <div class="grid grid-cols-3 gap-2 text-center bg-slate-950/90 p-2.5 rounded-xl border border-slate-800">
@@ -1623,6 +1631,7 @@
       HYDRANTS: "slokk_brandpostar_mymaps_v5",
       PATHS: "slokk_gotur_v5",
       REPORTS: "slokk_status_reports_v5",
+      PHOTOS: "slokk_hydrant_photos_v5",
       KOMMUNA: "slokk_kommuna_v5",
       SHOW_ALL_PATHS: "slokk_show_all_paths_v5",
       CLOUD_CFG: "slokk_cloud_cfg_v5",
@@ -1634,6 +1643,7 @@
       hydrants: [],
       learnedPaths: [],
       statusReports: {},
+      hydrantPhotos: {},
       pendingReportPhoto: "",
       userLat: 62.0695,
       userLng: -7.3085,
@@ -1843,6 +1853,13 @@
         state.statusReports = {};
       }
 
+      try {
+        const rawPh = localStorage.getItem(STORAGE_KEYS.PHOTOS);
+        state.hydrantPhotos = rawPh ? JSON.parse(rawPh) : {};
+      } catch (e) {
+        state.hydrantPhotos = {};
+      }
+
       const toggleEl = document.getElementById("toggleShowAllPaths");
       if (toggleEl) toggleEl.checked = state.showAllLearnedPaths;
     }
@@ -1850,6 +1867,17 @@
         function hasActualIssueOrStatus(rep) {
       if (!rep) return false;
       return rep.status === "OUT_OF_SERVICE" || rep.status === "LOW_PRIORITY" || Boolean((rep.note || "").trim());
+    }
+
+        function getHydrantPhotoData(hydrantId) {
+      if (state.hydrantPhotos && state.hydrantPhotos[hydrantId] && state.hydrantPhotos[hydrantId].photo) {
+        return state.hydrantPhotos[hydrantId];
+      }
+      const rep = state.statusReports && state.statusReports[hydrantId];
+      if (rep && rep.photo) {
+        return { photo: rep.photo, updatedAt: rep.updatedAt || "" };
+      }
+      return null;
     }
 
     function getHydrantReport(hydrantId) {
@@ -2652,7 +2680,9 @@
       const issueHeadline = document.getElementById("detailIssueHeadline");
       const issueTimestamp = document.getElementById("detailIssueTimestamp");
       const issueDesc = document.getElementById("detailIssueDescription");
+      const photoBox = document.getElementById("detailPhotoBox");
       const issuePhoto = document.getElementById("detailIssuePhoto");
+      const photoStamp = document.getElementById("detailPhotoStamp");
       const prioHint = document.getElementById("detailPriorityHint");
 
       if (rep.status === "OUT_OF_SERVICE") {
@@ -2685,16 +2715,19 @@
         issueTimestamp.textContent = rep.updatedAt || "";
         issueDesc.textContent = rep.note || "";
         issueDesc.classList.toggle("hidden", !rep.note);
-
-        if (rep.photo) {
-          issuePhoto.src = rep.photo;
-          issuePhoto.classList.remove("hidden");
-        } else {
-          issuePhoto.src = "";
-          issuePhoto.classList.add("hidden");
-        }
       } else {
         issueAlert.classList.add("hidden");
+      }
+
+      const pData = getHydrantPhotoData(id);
+      if (pData && pData.photo && photoBox && issuePhoto) {
+        issuePhoto.src = pData.photo;
+        if (photoStamp) photoStamp.textContent = pData.updatedAt || "";
+        photoBox.classList.remove("hidden");
+      } else if (photoBox) {
+        if (issuePhoto) issuePhoto.src = "";
+        if (photoStamp) photoStamp.textContent = "";
+        photoBox.classList.add("hidden");
       }
 
       updateLockBadges();
@@ -2722,7 +2755,8 @@
       radios.forEach(r => { r.checked = r.value === rep.status; });
 
       document.getElementById("reportIssueNoteInput").value = rep.note || "";
-      state.pendingReportPhoto = rep.photo || "";
+      const pData = getHydrantPhotoData(h.id);
+      state.pendingReportPhoto = pData ? pData.photo : "";
 
       const prevWrap = document.getElementById("reportPhotoPreviewWrap");
       const prevImg = document.getElementById("reportPhotoPreviewImg");
@@ -2795,11 +2829,12 @@
       const statusVal = selectedRadio ? selectedRadio.value : "OK";
       const noteVal = document.getElementById("reportIssueNoteInput").value.trim();
 
+      const now = new Date();
+      const stamp = now.toLocaleDateString("fo-FO") + " " + now.toLocaleTimeString("fo-FO", { hour: "2-digit", minute: "2-digit" });
+
       if (statusVal === "OK" && !noteVal) {
         delete state.statusReports[id];
       } else {
-        const now = new Date();
-        const stamp = now.toLocaleDateString("fo-FO") + " " + now.toLocaleTimeString("fo-FO", { hour: "2-digit", minute: "2-digit" });
         state.statusReports[id] = {
           status: statusVal,
           note: noteVal,
@@ -2808,9 +2843,20 @@
         };
       }
 
+      if (state.pendingReportPhoto) {
+        state.hydrantPhotos[id] = {
+          photo: state.pendingReportPhoto,
+          updatedAt: stamp
+        };
+      } else {
+        delete state.hydrantPhotos[id];
+      }
+
       try {
         localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(state.statusReports));
+        localStorage.setItem(STORAGE_KEYS.PHOTOS, JSON.stringify(state.hydrantPhotos));
         cloudSaveStatusReport(id, state.statusReports[id] || null);
+        cloudSaveHydrantPhoto(id, state.hydrantPhotos[id] || null);
       } catch (e) {
         showToast("Myndin var ov stór til goymslu – royn uttan mynd");
         return;
@@ -3712,6 +3758,21 @@
           (err) => console.warn("Reports snapshot error:", err)
         );
 
+        fbDb.collection("hydrant_photos").onSnapshot(
+          (querySnap) => {
+            const remotePhotos = {};
+            querySnap.forEach(doc => {
+              remotePhotos[doc.id] = doc.data();
+            });
+            state.hydrantPhotos = remotePhotos;
+            localStorage.setItem(STORAGE_KEYS.PHOTOS, JSON.stringify(state.hydrantPhotos));
+            if (state.selectedHydrantId && !document.getElementById("selectedDetailCard").classList.contains("hidden")) {
+              showHydrantDetails(state.selectedHydrantId);
+            }
+          },
+          (err) => console.warn("Photos snapshot error:", err)
+        );
+
       } catch (e) {
         console.error("Firebase init error:", e);
         setCloudSyncUiState(false, "Lokal goymsla (Feilur í uppseting)");
@@ -3756,6 +3817,20 @@
         await fbDb.collection("learned_paths").doc(String(id)).delete();
       } catch (e) {
         console.warn("Cloud delete path failed:", e);
+      }
+    }
+
+    async function cloudSaveHydrantPhoto(hydrantId, photoObjOrNull) {
+      if (!fbDb) return;
+      try {
+        const ref = fbDb.collection("hydrant_photos").doc(String(hydrantId));
+        if (!photoObjOrNull) {
+          await ref.delete();
+        } else {
+          await ref.set(photoObjOrNull);
+        }
+      } catch (e) {
+        console.warn("Cloud save photo failed:", e);
       }
     }
 
