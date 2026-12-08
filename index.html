@@ -532,18 +532,18 @@
 
       <!-- KONTROLKNAPPER LIGE UNDER KORTET -->
       <div class="px-3 pt-2.5 space-y-2">
-        <!-- Række 1: Vís allar brandpostar + 📍 Mín staðseting -->
+        <!-- Række 1: Vís/Fjal brandpostar + Eg eri á skaðastaði / Fylg GPS aftur -->
         <div class="grid grid-cols-2 gap-2">
           <button id="btnToggleAllHydrants" type="button" onclick="toggleShowAllHydrants()"
-            class="h-10 px-2.5 rounded-xl bg-[#1e293b] hover:bg-slate-800 active:scale-[0.99] text-slate-100 font-extrabold text-xs border border-slate-700 flex items-center justify-center gap-1.5 shadow-sm transition">
+            class="h-10 px-2.5 rounded-xl bg-emerald-700 border-emerald-400 hover:bg-emerald-600 active:scale-[0.99] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-sm transition">
             <span>👁️</span>
-            <span id="btnToggleAllHydrantsText" class="truncate">Vís allar brandpostar</span>
+            <span id="btnToggleAllHydrantsText" class="truncate">Fjal brandpostar</span>
           </button>
 
-          <button id="btnFindMyLocation" type="button" onclick="requestUserLocation(true)"
-            class="h-10 px-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.99] text-white font-extrabold text-xs border border-sky-400/50 flex items-center justify-center gap-1.5 shadow-sm transition">
-            <span>📍</span>
-            <span class="truncate">Mín staðseting</span>
+          <button id="btnIncidentToggleTop" type="button" onclick="handleIncidentOrResumeClick()"
+            class="h-10 px-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-black text-xs border border-amber-300/70 flex items-center justify-center gap-1.5 shadow-sm transition">
+            <span id="btnIncidentToggleTopIcon">🚨</span>
+            <span id="btnIncidentToggleTopText" class="truncate">Eg eri á skaðastaði</span>
           </button>
         </div>
 
@@ -560,12 +560,12 @@
             <button id="btnModeCar" type="button" onclick="setTravelMode('car')"
               class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 bg-[#dc2626] text-white shadow">
               <span>🚒</span>
-              <span>Bilur</span>
+              <span>Við bili</span>
             </button>
             <button id="btnModeWalk" type="button" onclick="setTravelMode('walk')"
               class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 text-slate-300 hover:text-white">
               <span>🏃</span>
-              <span>Ganga</span>
+              <span>Til gongu</span>
             </button>
           </div>
 
@@ -1692,7 +1692,7 @@
       travelMode: "car",
       routeStage: "hidden",
       showNearestCards: false,
-      showAllHydrants: false,
+      showAllHydrants: true,
       showAllLearnedPaths: localStorage.getItem(STORAGE_KEYS.SHOW_ALL_PATHS) === "true",
       pickOnMapActive: false,
       addHydrantActive: false,
@@ -1839,6 +1839,8 @@
       populateKommunaSelect();
       syncUiLabels();
       syncNearestToggleButton();
+      syncAllHydrantsToggleButton();
+      syncIncidentStatusUi();
       initLeafletMapWithRetry(0);
       initFirebaseLiveSync();
     }
@@ -3219,7 +3221,7 @@
       if (state.routeStage === "hidden") {
         btn.className = "w-full h-11 px-3.5 rounded-xl bg-[#dc2626] hover:bg-red-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm border border-red-400/50 flex items-center justify-center gap-2 shadow-lg transition";
         icon.textContent = "🧭";
-        txt.textContent = "Vís leið til næstu brandpost";
+        txt.textContent = "Vís leið til tættasta brandpost";
       } else if (state.routeStage === "nearest") {
         btn.className = "w-full h-11 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-black text-xs sm:text-sm border border-amber-300 flex items-center justify-center gap-2 shadow-lg transition";
         icon.textContent = "🔀";
@@ -3231,17 +3233,22 @@
       }
     }
 
-    function toggleShowAllHydrants() {
-      state.showAllHydrants = !state.showAllHydrants;
+    function syncAllHydrantsToggleButton() {
       const btn = document.getElementById("btnToggleAllHydrants");
       const txt = document.getElementById("btnToggleAllHydrantsText");
+      if (!btn || !txt) return;
       if (state.showAllHydrants) {
-        btn.classList.add("bg-emerald-700", "border-emerald-400");
-        txt.textContent = "Fjal aðrar brandpostar";
+        btn.className = "h-10 px-2.5 rounded-xl bg-emerald-700 border-emerald-400 hover:bg-emerald-600 active:scale-[0.99] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-sm transition";
+        txt.textContent = "Fjal brandpostar";
       } else {
-        btn.classList.remove("bg-emerald-700", "border-emerald-400");
+        btn.className = "h-10 px-2.5 rounded-xl bg-[#1e293b] hover:bg-slate-800 active:scale-[0.99] text-slate-100 font-extrabold text-xs border border-slate-700 flex items-center justify-center gap-1.5 shadow-sm transition";
         txt.textContent = "Vís allar brandpostar";
       }
+    }
+
+    function toggleShowAllHydrants() {
+      state.showAllHydrants = !state.showAllHydrants;
+      syncAllHydrantsToggleButton();
       renderMapLayers(false);
     }
 
@@ -3281,6 +3288,14 @@
         sub.textContent = "Fylgir tíni GPS-staðseting, til tú velur skadested";
         if (btnSetInc) btnSetInc.classList.remove("hidden");
         if (btnResume) btnResume.classList.add("hidden");
+        const topIncBtn = document.getElementById("btnIncidentToggleTop");
+        const topIncIcon = document.getElementById("btnIncidentToggleTopIcon");
+        const topIncText = document.getElementById("btnIncidentToggleTopText");
+        if (topIncBtn && topIncIcon && topIncText) {
+          topIncBtn.className = "h-10 px-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-black text-xs border border-amber-300/70 flex items-center justify-center gap-1.5 shadow-sm transition";
+          topIncIcon.textContent = "🚨";
+          topIncText.textContent = "Eg eri á skaðastaði";
+        }
         if (dot) dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
         if (watchBadge) {
           watchBadge.classList.remove("hidden");
@@ -3293,6 +3308,14 @@
         sub.textContent = state.userLocationLabel;
         if (btnSetInc) btnSetInc.classList.add("hidden");
         if (btnResume) btnResume.classList.remove("hidden");
+        const topIncBtn = document.getElementById("btnIncidentToggleTop");
+        const topIncIcon = document.getElementById("btnIncidentToggleTopIcon");
+        const topIncText = document.getElementById("btnIncidentToggleTopText");
+        if (topIncBtn && topIncIcon && topIncText) {
+          topIncBtn.className = "h-10 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-black text-xs border border-emerald-400/60 flex items-center justify-center gap-1.5 shadow-sm transition";
+          topIncIcon.textContent = "🔄";
+          topIncText.textContent = "Fylg GPS aftur";
+        }
         if (dot) dot.className = "w-2 h-2 rounded-full bg-amber-400";
         if (watchBadge) {
           watchBadge.classList.add("hidden");
@@ -3315,6 +3338,14 @@
       syncRouteStageButton();
       recomputeAndRender(false);
       showToast(`Skadested valt: ${state.userLocationLabel}`);
+    }
+
+        function handleIncidentOrResumeClick() {
+      if (!state.incidentLocked && state.continuousGpsActive) {
+        setCurrentLocationAsIncident();
+      } else {
+        resumeContinuousLocationUpdates();
+      }
     }
 
     function setCurrentLocationAsIncident() {
