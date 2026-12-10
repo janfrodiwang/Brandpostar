@@ -32,6 +32,220 @@
 
   <!-- Leaflet 1.9.4 JS med fallback hvis unpkg fejler -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- SEPARAT SÍÐA: UMSIT BRANDHOLD (STOVNA, BROYT OG STRIKA HØVUÐSBRÚKARAR) -->
+  <div id="teamUsersAdminPage" class="hidden fixed inset-0 z-[860] bg-[#0b1120] text-slate-100 flex flex-col overflow-hidden">
+    <!-- Topbjælke på brugeradministrationssiden -->
+    <header class="bg-[#0f172a] text-white shadow-xl border-b-2 border-emerald-500 shrink-0">
+      <div class="max-w-2xl mx-auto px-3 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center text-white font-black shadow shrink-0">
+            👥
+          </div>
+          <div class="min-w-0">
+            <h2 class="font-black text-sm sm:text-base uppercase tracking-wide text-white truncate">
+              Brandhold · Umsit brúkarar
+            </h2>
+            <p class="text-[11px] text-slate-400 truncate">
+              Stovna, broyt og strika høvuðsbrúkarar fyri hvørt brandhold
+            </p>
+          </div>
+        </div>
+        <button type="button" onclick="closeTeamUsersAdminPage()"
+          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 font-extrabold text-xs border border-slate-600 shrink-0 flex items-center gap-1.5">
+          <span>←</span>
+          <span>Aftur til kort</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Indhold på brugeradministrationssiden -->
+    <div class="flex-1 overflow-y-auto">
+      <div class="max-w-2xl mx-auto p-3.5 space-y-4 pb-10">
+
+        <!-- Formular til at oprette eller redigere et brandhold -->
+        <div class="bg-[#0f172a] border border-slate-700 rounded-2xl p-4 shadow-xl space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 id="teamUserFormTitle" class="font-black text-xs sm:text-sm uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+              <span>➕</span>
+              <span>Stovna nýtt brandhold</span>
+            </h3>
+            <button type="button" id="btnCancelEditTeamUser" onclick="resetTeamUserForm()"
+              class="hidden px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px]">
+              Avbrýt broyting
+            </button>
+          </div>
+
+          <form onsubmit="saveTeamUserForm(event)" class="space-y-3 text-xs">
+            <input type="hidden" id="editTeamUserId" value="" />
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="teamMapNameInput" class="font-bold text-emerald-300 block mb-1">
+                  Navn á brandholdi (víst á kortinum)
+                </label>
+                <input type="text" id="teamMapNameInput" required autocomplete="off"
+                  placeholder="T.d. Sørvágs Sløkkilið · Lið 1"
+                  class="w-full h-11 px-3 rounded-xl bg-slate-950 border border-emerald-700/70 text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+
+              <div>
+                <label for="teamKommunaInput" class="font-bold text-amber-300 block mb-1">
+                  Kommuna (tænastuøki til eftirlit)
+                </label>
+                <select id="teamKommunaInput" required
+                  class="w-full h-11 px-3 rounded-xl bg-slate-950 border border-amber-700/70 text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="teamUsernameInput" class="font-bold text-slate-300 block mb-1">
+                  Brúkaranavn (til innritan)
+                </label>
+                <input type="text" id="teamUsernameInput" required autocomplete="off"
+                  placeholder="Skriva brúkaranavn..."
+                  class="w-full h-11 px-3 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+
+              <div>
+                <label for="teamPasswordInput" class="font-bold text-slate-300 block mb-1">
+                  Loyniorð (Kodeord)
+                </label>
+                <input type="text" id="teamPasswordInput" required autocomplete="off"
+                  placeholder="Skriva loyniorð..."
+                  class="w-full h-11 px-3 rounded-xl bg-slate-950 border border-slate-700 font-mono-tabular text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+
+            <div class="pt-1 flex items-center justify-end gap-2">
+              <button type="submit" id="btnSubmitTeamUserForm"
+                class="w-full sm:w-auto px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm shadow-lg">
+                ✓ Goym brandhold
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Liste over eksisterende brandhold -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="font-black text-xs uppercase tracking-wider text-slate-300">
+              Skrásett brandhold
+            </h3>
+            <span id="teamUsersListTotalBadge" class="font-mono-tabular text-[11px] font-bold text-emerald-300 bg-emerald-950/80 border border-emerald-700/60 px-2 py-0.5 rounded">
+              0 brandhold
+            </span>
+          </div>
+
+          <div id="teamUsersAdminList" class="space-y-2"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BRANDHOLD INNRITAN (LOG IND SOM HOVEDBRUGER FOR ET BRANDHOLD) -->
+  <div id="teamLoginModal" class="hidden fixed inset-0 z-[855] bg-slate-950/85 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+    <div class="bg-[#0f172a] border border-slate-700 rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-[#090e1a] border-b border-slate-800 flex items-center justify-between">
+        <h3 class="font-black text-sm uppercase tracking-wide text-emerald-400 flex items-center gap-2">
+          <span>🚒</span>
+          <span>Brandhold · Innritan</span>
+        </h3>
+        <button type="button" onclick="closeModal('teamLoginModal')" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <div class="p-4 space-y-3 text-xs text-slate-200">
+        <!-- Vis aktivt brandhold hvis logget ind -->
+        <div id="activeTeamSessionBox" class="hidden p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/50 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-emerald-300">Innritað sum høvuðsbrúkari:</span>
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          </div>
+          <div id="activeTeamSessionName" class="font-black text-base text-white">Sørvágur Bilur 1</div>
+          <button type="button" onclick="logoutTeamUser()"
+            class="w-full py-2 rounded-xl bg-red-950/90 hover:bg-red-900 border border-red-800 text-red-200 font-extrabold text-xs">
+            Útrita brandhold
+          </button>
+        </div>
+
+        <!-- Login-formular (kun brugernavn og kodeord) -->
+        <form id="teamLoginForm" onsubmit="submitTeamLogin(event)" class="space-y-3">
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            Skriva brúkaranavn og loyniorð hjá brandholdinum, so liðið sæst á kortinum hjá hinum.
+          </p>
+
+          <div>
+            <label for="loginTeamUsername" class="font-bold text-slate-300 block mb-1">Brúkaranavn</label>
+            <input type="text" id="loginTeamUsername" required autocomplete="username"
+              placeholder="Brúkaranavn"
+              class="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-700 text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <div>
+            <label for="loginTeamPassword" class="font-bold text-slate-300 block mb-1">Loyniorð</label>
+            <input type="password" id="loginTeamPassword" required autocomplete="current-password"
+              placeholder="••••••••"
+              class="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-700 font-mono-tabular text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <div id="teamLoginError" class="hidden text-[11px] font-bold text-red-400 text-center">
+            Skeivt brúkaranavn ella loyniorð
+          </div>
+
+          <button type="submit"
+            class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-lg">
+            ✓ Innrita brandhold
+          </button>
+        </form>
+
+        <div class="pt-2 border-t border-slate-800 text-center">
+          <button type="button" onclick="closeModal('teamLoginModal'); openTeamUsersAdminPage();"
+            class="text-[11px] font-bold text-amber-300 hover:text-amber-200 underline">
+            🔐 Umsit brandhold (PIN-kota)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- MODAL: ÁRLIGT EFTIRLIT (1 ÁRS SERVICEINTERVAL FYRI INNRITAÐU KOMMUNUNA) -->
+  <div id="serviceIntervalModal" class="hidden fixed inset-0 z-[845] bg-slate-950/85 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+    <div class="bg-[#0f172a] border border-slate-700 rounded-2xl w-full max-w-lg max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-[#090e1a] border-b border-slate-800 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 class="font-black text-sm uppercase tracking-wide text-amber-400 flex items-center gap-2 truncate">
+            <span>🗓️</span>
+            <span>Árligt eftirlit · Tænastuinterval (1 ár)</span>
+          </h3>
+          <div id="serviceModalKommunaSubtitle" class="text-[11px] text-slate-400 font-bold truncate mt-0.5">
+            Kommuna
+          </div>
+        </div>
+        <button type="button" onclick="closeModal('serviceIntervalModal')" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold shrink-0">✕</button>
+      </div>
+
+      <div class="px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+        <span class="text-slate-300">Allir brandpostar skulu eftirhyggjast í seinasta lagi <strong>1 ár (365 dagar)</strong> eftir seinastu kanning.</span>
+        <span id="serviceModalSummaryTag" class="font-mono-tabular font-extrabold text-amber-300 bg-amber-500/15 border border-amber-400/40 px-2 py-0.5 rounded shrink-0">
+          0 skulu kannast
+        </span>
+      </div>
+
+      <div id="serviceIntervalList" class="p-4 overflow-y-auto space-y-2 flex-1"></div>
+
+      <div class="p-3 bg-[#090e1a] border-t border-slate-800 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeModal('serviceIntervalModal')"
+          class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">
+          Lat aftur
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     if (typeof window.L === 'undefined') {
       document.write('<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"><\/script>');
@@ -157,8 +371,13 @@
         </div>
       </div>
 
-      <!-- Højre: Status-badge med GPS og Live / Lokal prik -->
+      <!-- Højre: Brandhold-login badge + Status-badge med GPS og Live / Lokal prik -->
       <div class="flex items-center gap-1.5 shrink-0">
+        <button id="headerTeamUserBtn" onclick="openTeamLoginModal()" title="Brandhold · Innritan"
+          class="h-9 px-2 rounded-xl bg-[#1e293b] hover:bg-slate-700 active:scale-95 transition flex items-center gap-1 border border-slate-600/80 text-[10px] font-extrabold text-emerald-300 max-w-[105px]">
+          <span>🚒</span>
+          <span id="headerTeamUserLabel" class="truncate">Innrita</span>
+        </button>
         <button onclick="requirePin(() => openCloudModal())" title="GPS &amp; Live-sync støða"
           class="h-9 px-2.5 rounded-xl bg-[#1e293b] hover:bg-slate-700 active:scale-95 transition flex items-center gap-2 border border-slate-600/80 text-xs font-bold">
           <span class="flex items-center gap-1" title="GPS-støða">
@@ -295,6 +514,24 @@
           </span>
           <span id="drawerIssueCountBadge" class="font-mono-tabular text-xs bg-red-500/20 text-red-300 border border-red-400/40 px-2 py-0.5 rounded font-extrabold">0</span>
         </button>
+
+        <button id="drawerServiceIntervalBtn" onclick="closeSideDrawer(); openServiceIntervalModal();"
+          class="hidden w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-amber-600/60 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
+          <span class="flex items-center gap-2 min-w-0">
+            <span class="text-amber-400">🗓️</span>
+            <span class="truncate">Árligt eftirlit (1 ár)</span>
+          </span>
+          <span id="drawerServiceDueBadge" class="font-mono-tabular text-xs bg-amber-500/20 text-amber-300 border border-amber-400/40 px-2 py-0.5 rounded font-extrabold shrink-0">0</span>
+        </button>
+
+        <button onclick="closeSideDrawer(); openTeamLoginModal();"
+          class="w-full py-2.5 px-3 rounded-xl bg-[#1e293b] hover:bg-slate-800 border border-emerald-700/60 text-left flex items-center justify-between text-xs sm:text-sm font-bold text-slate-100">
+          <span class="flex items-center gap-2 min-w-0">
+            <span class="text-emerald-400">🚒</span>
+            <span class="truncate">Brandhold · Innritan</span>
+          </span>
+          <span id="drawerActiveTeamBadge" class="font-mono-tabular text-[11px] bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 px-2 py-0.5 rounded font-extrabold truncate max-w-[115px]">Ikki innritað</span>
+        </button>
       </div>
 
       <!-- KNAP TIL AT UDVIDE DE LÅSTE FUNKTIONER MED PIN-KODE -->
@@ -377,7 +614,23 @@
           </button>
         </div>
 
-        <!-- 4. Dátur, My Maps-útflyting & Skýggj -->
+        <!-- 4. Brandhold & Brúkarar (PIN-kravd) -->
+        <div class="space-y-2 pt-3 border-t border-slate-800">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
+            Brandhold · Høvuðsbrúkarar
+          </div>
+
+          <button onclick="closeSideDrawer(); openTeamUsersAdminPage();"
+            class="w-full py-3 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-extrabold text-sm shadow-lg flex items-center justify-between">
+            <span class="flex items-center gap-2">
+              <span>👥</span>
+              <span>Umsit brandhold</span>
+            </span>
+            <span id="drawerTeamUsersCountBadge" class="font-mono-tabular text-xs bg-slate-950/30 px-2 py-0.5 rounded font-extrabold">0</span>
+          </button>
+        </div>
+
+        <!-- 5. Dátur, My Maps-útflyting & Skýggj -->
         <div class="space-y-2 pt-3 border-t border-slate-800">
           <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
             Dátur &amp; Trygd
@@ -419,6 +672,25 @@
 
   <!-- HOVEDINDHOLD -->
   <main class="flex-1 max-w-2xl w-full mx-auto flex flex-col pb-8">
+
+    <!-- ÁMINNING UM ÁRLIGT EFTIRLIT (EINANS FYRI INNRITAÐU KOMMUNUNA) -->
+    <div id="serviceReminderBanner" onclick="openServiceIntervalModal()"
+      class="hidden mx-2.5 mt-2 mb-1.5 px-3 py-2 rounded-xl bg-amber-950/90 hover:bg-amber-900/90 border border-amber-400/70 text-amber-100 flex items-center justify-between gap-2 cursor-pointer shadow-lg transition">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-base shrink-0">🗓️</span>
+        <div class="min-w-0">
+          <div id="serviceReminderTitle" class="font-extrabold text-xs text-amber-200 truncate">
+            Áminning: Brandpostar skulu til árligt eftirlit
+          </div>
+          <div id="serviceReminderSub" class="text-[10px] text-amber-300/90 truncate">
+            Trýst her fyri at síggja og skráseta eftirlit í tínari kommunu
+          </div>
+        </div>
+      </div>
+      <span id="serviceReminderCountPill" class="font-mono-tabular text-[11px] font-black bg-amber-500 text-slate-950 px-2 py-0.5 rounded-lg shrink-0">
+        0
+      </span>
+    </div>
 
     <!-- KORTSEKTION (ALTID SATELLIT) -->
     <section class="bg-[#0f172a] pb-3 shadow-xl border-b border-slate-800">
@@ -658,6 +930,19 @@
           <div class="text-[10px] text-slate-400 uppercase font-bold">Slag</div>
           <div id="detailFlow" class="font-mono-tabular font-black text-sm text-sky-300 mt-0.5">—</div>
         </div>
+      </div>
+
+      <!-- Árligt eftirlit (1 árs tænastuinterval - einans fyri innritaðu kommununa) -->
+      <div id="detailServiceIntervalBox" class="hidden p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-between gap-2 text-xs">
+        <div class="min-w-0">
+          <div class="text-[10px] uppercase font-extrabold tracking-wider text-slate-400">Árligt eftirlit (1 ár)</div>
+          <div id="detailServiceStatusText" class="font-bold text-xs text-emerald-300 truncate mt-0.5">Góðkent</div>
+          <div id="detailServiceDatesText" class="font-mono-tabular text-[10px] text-slate-400 truncate mt-0.5">Seinast: —</div>
+        </div>
+        <button type="button" onclick="markHydrantInspectedNow(state.selectedHydrantId)"
+          class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-black text-[11px] shrink-0 shadow">
+          ✓ Skráset eftirlit
+        </button>
       </div>
 
       <!-- Handlingsknapper: Status & Mynd + Google Maps -->
@@ -1660,7 +1945,10 @@
       CLOUD_CFG: "slokk_cloud_cfg_v5",
       PIN_CODE: "slokk_pin_code_v5",
       PEER_ID: "slokk_peer_id_v5",
-      PEER_LABEL: "slokk_peer_label_v5"
+      PEER_LABEL: "slokk_peer_label_v5",
+      TEAM_USERS: "slokk_team_users_v5",
+      ACTIVE_TEAM: "slokk_active_team_v5",
+      INSPECTIONS: "slokk_hydrant_inspections_v5"
     };
 
     let state = {
@@ -1693,7 +1981,10 @@
       peerId: "",
       peerLabel: "",
       detectedKommuna: "Sørvágs Kommuna",
-      peers: {}
+      peers: {},
+      teamUsers: [],
+      activeTeamUser: null,
+      hydrantInspections: {}
     };
 
     let pendingPinCallback = null;
@@ -1834,6 +2125,7 @@
       syncAllHydrantsToggleButton();
       syncIncidentStatusUi();
       refreshDetectedKommunaUi();
+      syncTeamUserUi();
       initLeafletMapWithRetry(0);
       initFirebaseLiveSync();
     }
@@ -1902,6 +2194,27 @@
         state.hydrantNotes = {};
       }
 
+      try {
+        const rawTu = localStorage.getItem(STORAGE_KEYS.TEAM_USERS);
+        state.teamUsers = rawTu ? JSON.parse(rawTu) : [];
+      } catch (e) {
+        state.teamUsers = [];
+      }
+
+      try {
+        const rawAt = localStorage.getItem(STORAGE_KEYS.ACTIVE_TEAM);
+        state.activeTeamUser = rawAt ? JSON.parse(rawAt) : null;
+      } catch (e) {
+        state.activeTeamUser = null;
+      }
+
+      try {
+        const rawIns = localStorage.getItem(STORAGE_KEYS.INSPECTIONS);
+        state.hydrantInspections = rawIns ? JSON.parse(rawIns) : {};
+      } catch (e) {
+        state.hydrantInspections = {};
+      }
+
       const toggleEl = document.getElementById("toggleShowAllPaths");
       if (toggleEl) toggleEl.checked = state.showAllLearnedPaths;
     }
@@ -1948,6 +2261,18 @@
         if (k.id === state.selectedKommuna) opt.selected = true;
         sel.appendChild(opt);
       });
+
+      const teamSel = document.getElementById("teamKommunaInput");
+      if (teamSel) {
+        teamSel.innerHTML = "";
+        FAROE_KOMMUNUR.filter(k => k.id !== "ALL").forEach(k => {
+          const opt = document.createElement("option");
+          opt.value = k.id;
+          opt.textContent = k.name;
+          if (k.id === state.selectedKommuna) opt.selected = true;
+          teamSel.appendChild(opt);
+        });
+      }
     }
 
     function getKommunaObj(id) {
@@ -2038,20 +2363,31 @@
     let peerHeartbeatTimer = null;
     let lastPeerPushTs = 0;
 
-    function getOrCreatePeerId() {
-      let pid = localStorage.getItem(STORAGE_KEYS.PEER_ID);
-      if (!pid) {
-        pid = "BR-" + Math.random().toString(36).substring(2, 6).toUpperCase() + "-" + Date.now().toString(36).slice(-3).toUpperCase();
-        localStorage.setItem(STORAGE_KEYS.PEER_ID, pid);
+    function getLocalDevicePeerId() {
+      let devId = localStorage.getItem(STORAGE_KEYS.PEER_ID);
+      if (!devId) {
+        devId = "BR-" + Math.random().toString(36).substring(2, 6).toUpperCase() + "-" + Date.now().toString(36).slice(-3).toUpperCase();
+        localStorage.setItem(STORAGE_KEYS.PEER_ID, devId);
       }
-      state.peerId = pid;
+      return devId;
+    }
+
+    function getOrCreatePeerId() {
+      const devId = getLocalDevicePeerId();
+      if (state.activeTeamUser && (state.activeTeamUser.mapName || state.activeTeamUser.username)) {
+        const teamPid = "TEAM-" + state.activeTeamUser.id + "-" + devId;
+        state.peerId = teamPid;
+        state.peerLabel = state.activeTeamUser.mapName || state.activeTeamUser.username;
+        return teamPid;
+      }
+      state.peerId = devId;
       let plabel = localStorage.getItem(STORAGE_KEYS.PEER_LABEL);
       if (!plabel) {
-        plabel = "Lið #" + pid.slice(-4);
+        plabel = "Lið #" + devId.slice(-4);
         localStorage.setItem(STORAGE_KEYS.PEER_LABEL, plabel);
       }
       state.peerLabel = plabel;
-      return pid;
+      return devId;
     }
 
     function detectKommunaFromLatLng(lat, lng) {
@@ -2480,6 +2816,7 @@
       const ind = document.getElementById("routingIndicator");
       if (ind) ind.classList.remove("hidden");
 
+      // Kontrollér op til 40 nærmeste brandposter i luftlinje, så ingen nærliggende brandpost overses
       const candidates = operationalList
         .map(h => ({
           ...h,
@@ -2487,20 +2824,21 @@
           airMeters: Math.round(haversineMeters(state.userLat, state.userLng, h.lat, h.lng))
         }))
         .sort((a, b) => a.airMeters - b.airMeters)
-        .slice(0, 18);
+        .slice(0, 40);
 
-      // Routing servers per rejsemåde (med simpel, stabil og hurtig ruting på kortet):
-      // Bilur -> OSRM car (router.project-osrm.org + routing.openstreetmap.de/routed-car)
-      // Ganga -> OSRM foot (routing.openstreetmap.de/routed-foot + router.project-osrm.org/route/v1/foot)
+      // Rejsemåde:
+      // - "walk" (Til gongu / slangeudlægning): Ensrettet vej er underordnet, da der løbes med slanger.
+      //   OSRM 'foot' ignorerer ensretning for biler og finder den korteste gang-/slangevej.
+      // - "car" (Við bili): OSRM 'driving' respekterer ensrettede veje og finder hurtigste bilrute (duration + distance).
       const isWalk = state.travelMode === "walk";
       const tableUrls = isWalk
         ? [
-            (coords) => `https://routing.openstreetmap.de/routed-foot/table/v1/foot/${coords}?sources=0&annotations=distance`,
-            (coords) => `https://router.project-osrm.org/table/v1/foot/${coords}?sources=0&annotations=distance`
+            (coords) => `https://routing.openstreetmap.de/routed-foot/table/v1/foot/${coords}?sources=0&annotations=distance,duration`,
+            (coords) => `https://router.project-osrm.org/table/v1/foot/${coords}?sources=0&annotations=distance,duration`
           ]
         : [
-            (coords) => `https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&annotations=distance`,
-            (coords) => `https://routing.openstreetmap.de/routed-car/table/v1/driving/${coords}?sources=0&annotations=distance`
+            (coords) => `https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&annotations=distance,duration`,
+            (coords) => `https://routing.openstreetmap.de/routed-car/table/v1/driving/${coords}?sources=0&annotations=distance,duration`
           ];
 
       const routeUrls = isWalk
@@ -2514,6 +2852,7 @@
           ];
 
       let osrmDistances = null;
+      let osrmDurations = null;
       const coordStr = [
         `${state.userLng.toFixed(6)},${state.userLat.toFixed(6)}`,
         ...candidates.map(c => `${c.lng.toFixed(6)},${c.lat.toFixed(6)}`)
@@ -2522,39 +2861,75 @@
       for (const buildTableUrl of tableUrls) {
         try {
           const controller = new AbortController();
-          const tid = setTimeout(() => controller.abort(), 7000);
+          const tid = setTimeout(() => controller.abort(), 7500);
           const resp = await fetch(buildTableUrl(coordStr), { signal: controller.signal });
           clearTimeout(tid);
           if (resp.ok) {
             const data = await resp.json();
             if (data && data.distances && data.distances[0]) {
               osrmDistances = data.distances[0].slice(1);
+              if (data.durations && data.durations[0]) {
+                osrmDurations = data.durations[0].slice(1);
+              }
               break;
             }
           }
         } catch (e) {}
       }
 
+      const avgSpeedMps = isWalk ? 1.4 : 9.0;
+
       const ranked = candidates.map((c, idx) => {
-        const osrmMeters = osrmDistances && typeof osrmDistances[idx] === "number" && osrmDistances[idx] > 0
+        const rawDist = osrmDistances && typeof osrmDistances[idx] === "number" && osrmDistances[idx] > 0
           ? Math.round(osrmDistances[idx])
-          : Math.round(c.airMeters * 1.35);
+          : Math.round(c.airMeters * 1.25);
+
+        const rawDur = osrmDurations && typeof osrmDurations[idx] === "number" && osrmDurations[idx] > 0
+          ? osrmDurations[idx]
+          : (rawDist / avgSpeedMps);
 
         const shortcut = evaluateLearnedPathShortcut(state.userLat, state.userLng, c.lat, c.lng);
-        const useShortcut = shortcut && Math.round(shortcut.meters) < osrmMeters;
+        const shortcutMeters = shortcut ? Math.round(shortcut.meters) : Infinity;
+        const shortcutDur = shortcut ? (shortcutMeters / avgSpeedMps) : Infinity;
+        const useShortcut = shortcut && (shortcutMeters < rawDist || (!isWalk && shortcutDur < rawDur));
 
         return {
           ...c,
-          routeMeters: useShortcut ? Math.round(shortcut.meters) : osrmMeters,
+          routeMeters: useShortcut ? shortcutMeters : rawDist,
+          routeDurationSec: useShortcut ? shortcutDur : rawDur,
           usedShortcut: useShortcut ? shortcut : null,
           routeCoords: useShortcut ? shortcut.coords : null,
           isAirFallback: !useShortcut
         };
-      }).sort(compareHydrantPriorityAndDistance);
+      });
 
-      const top4 = ranked.slice(0, 4);
+      // Ved gang/slangeudlægning sorteres primært efter korteste afstand i meter (ensretning er underordnet).
+      // Ved bilkørsel sorteres primært efter hurtigste køretid (duration) og derefter afstand.
+      ranked.sort((a, b) => {
+        if (isWalk) {
+          return (a.routeMeters - b.routeMeters) || (a.airMeters - b.airMeters);
+        }
+        return (a.routeDurationSec - b.routeDurationSec) || (a.routeMeters - b.routeMeters);
+      });
 
-      await Promise.all(top4.map(async (item) => {
+      // Dobbelttjek nøjagtig rutegeometri og afstand for de 10 bedste kandidater
+      // (samt eventuelle brandposter med meget kort luftlinje, der kunne være overset af table-estimatet)
+      const byAirTop6 = [...candidates]
+        .sort((a, b) => a.airMeters - b.airMeters)
+        .slice(0, 6)
+        .map(c => c.id);
+
+      const verifySet = new Map();
+      ranked.slice(0, 10).forEach(item => verifySet.set(item.id, item));
+      ranked.forEach(item => {
+        if (byAirTop6.includes(item.id) && !verifySet.has(item.id)) {
+          verifySet.set(item.id, item);
+        }
+      });
+
+      const shortlist = Array.from(verifySet.values());
+
+      await Promise.all(shortlist.map(async (item) => {
         if (item.usedShortcut) return;
         const sLng = state.userLng.toFixed(6);
         const sLat = state.userLat.toFixed(6);
@@ -2574,6 +2949,9 @@
                 if (typeof r.distance === "number" && r.distance > 0) {
                   item.routeMeters = Math.round(r.distance);
                 }
+                if (typeof r.duration === "number" && r.duration > 0) {
+                  item.routeDurationSec = r.duration;
+                }
                 if (r.geometry && Array.isArray(r.geometry.coordinates) && r.geometry.coordinates.length >= 2) {
                   item.routeCoords = r.geometry.coordinates.map(pt => [pt[1], pt[0]]);
                   item.isAirFallback = false;
@@ -2590,7 +2968,14 @@
         }
       }));
 
-      top4.sort(compareHydrantPriorityAndDistance);
+      shortlist.sort((a, b) => {
+        if (isWalk) {
+          return (a.routeMeters - b.routeMeters) || (a.airMeters - b.airMeters);
+        }
+        return (a.routeDurationSec - b.routeDurationSec) || (a.routeMeters - b.routeMeters);
+      });
+
+      const top4 = shortlist.slice(0, 4);
 
       state.computedTop4 = top4;
 
@@ -2912,6 +3297,7 @@
         photoBox.classList.add("hidden");
       }
 
+      updateDetailServiceIntervalBox(h);
       updateLockBadges();
       const card = document.getElementById("selectedDetailCard");
       card.classList.remove("hidden");
@@ -4200,6 +4586,587 @@
       return String(str || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
     }
 
+
+    // =========================================================================
+    // 14B. BRANDHOLD · UMSIT HØVUÐSBRÚKARAR & ÁRLIGT EFTIRLIT (1 ÁRS INTERVAL)
+    // =========================================================================
+    const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+    const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+    function getTeamDisplayName(u) {
+      if (!u) return "";
+      return (u.mapName && u.mapName.trim()) ? u.mapName.trim() : (u.username || "");
+    }
+
+    function getLoggedInTeamKommuna() {
+      if (!state.activeTeamUser || !state.activeTeamUser.kommuna) return null;
+      if (state.activeTeamUser.kommuna === "ALL") return null;
+      return state.activeTeamUser.kommuna;
+    }
+
+    function getHydrantInspectionRecord(hydrantId) {
+      return (state.hydrantInspections && state.hydrantInspections[hydrantId]) || null;
+    }
+
+    function evaluateHydrantServiceStatus(hydrant) {
+      const rec = getHydrantInspectionRecord(hydrant.id);
+      const now = Date.now();
+      if (!rec || !rec.lastInspectedMs) {
+        return {
+          status: "OVERDUE",
+          isDueOrOverdue: true,
+          daysRemaining: -999,
+          lastDateStr: "Ongantíð kannað",
+          nextDueStr: "Krevur eftirlit nú",
+          inspectedBy: ""
+        };
+      }
+      const nextDueMs = rec.lastInspectedMs + ONE_YEAR_MS;
+      const diffMs = nextDueMs - now;
+      const daysRemaining = Math.ceil(diffMs / (24 * 60 * 60 * 1000));
+      const lastDateStr = new Date(rec.lastInspectedMs).toLocaleDateString("fo-FO");
+      const nextDueStr = new Date(nextDueMs).toLocaleDateString("fo-FO");
+
+      if (diffMs <= 0) {
+        return {
+          status: "OVERDUE",
+          isDueOrOverdue: true,
+          daysRemaining,
+          lastDateStr,
+          nextDueStr,
+          inspectedBy: rec.inspectedBy || ""
+        };
+      }
+      if (diffMs <= THIRTY_DAYS_MS) {
+        return {
+          status: "DUE_SOON",
+          isDueOrOverdue: true,
+          daysRemaining,
+          lastDateStr,
+          nextDueStr,
+          inspectedBy: rec.inspectedBy || ""
+        };
+      }
+      return {
+        status: "OK",
+        isDueOrOverdue: false,
+        daysRemaining,
+        lastDateStr,
+        nextDueStr,
+        inspectedBy: rec.inspectedBy || ""
+      };
+    }
+
+    function getDueHydrantsForLoggedInKommuna() {
+      const myKommuna = getLoggedInTeamKommuna();
+      if (!myKommuna) return { allKommunaHydrants: [], dueHydrants: [], myKommuna: null };
+
+      const allKommunaHydrants = (state.hydrants || []).filter(h => h.kommuna === myKommuna);
+      const enriched = allKommunaHydrants.map(h => ({
+        hydrant: h,
+        service: evaluateHydrantServiceStatus(h)
+      }));
+      const dueHydrants = enriched.filter(x => x.service.isDueOrOverdue);
+      return { allKommunaHydrants: enriched, dueHydrants, myKommuna };
+    }
+
+    function refreshServiceIntervalUi() {
+      const banner = document.getElementById("serviceReminderBanner");
+      const bannerTitle = document.getElementById("serviceReminderTitle");
+      const bannerSub = document.getElementById("serviceReminderSub");
+      const bannerPill = document.getElementById("serviceReminderCountPill");
+      const drawerBtn = document.getElementById("drawerServiceIntervalBtn");
+      const drawerBadge = document.getElementById("drawerServiceDueBadge");
+
+      const { allKommunaHydrants, dueHydrants, myKommuna } = getDueHydrantsForLoggedInKommuna();
+
+      if (!myKommuna) {
+        if (banner) banner.classList.add("hidden");
+        if (drawerBtn) drawerBtn.classList.add("hidden");
+        return;
+      }
+
+      if (drawerBtn) drawerBtn.classList.remove("hidden");
+      if (drawerBadge) {
+        drawerBadge.textContent = String(dueHydrants.length);
+        drawerBadge.className = dueHydrants.length > 0
+          ? "font-mono-tabular text-xs bg-amber-500 text-slate-950 px-2 py-0.5 rounded font-black shrink-0"
+          : "font-mono-tabular text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 px-2 py-0.5 rounded font-extrabold shrink-0";
+      }
+
+      if (dueHydrants.length > 0 && banner) {
+        banner.classList.remove("hidden");
+        if (bannerTitle) {
+          bannerTitle.textContent = `Árligt eftirlit (${myKommuna}): ${dueHydrants.length} brandpostar`;
+        }
+        if (bannerSub) {
+          bannerSub.textContent = `Seinasta kanning nærkast ella er farin yvir 1 ár · Trýst fyri at skráseta`;
+        }
+        if (bannerPill) {
+          bannerPill.textContent = `${dueHydrants.length}/${allKommunaHydrants.length}`;
+        }
+      } else if (banner) {
+        banner.classList.add("hidden");
+      }
+
+      if (state.selectedHydrantId && !document.getElementById("selectedDetailCard").classList.contains("hidden")) {
+        const h = state.hydrants.find(x => x.id === state.selectedHydrantId);
+        if (h) updateDetailServiceIntervalBox(h);
+      }
+    }
+
+    function updateDetailServiceIntervalBox(hydrant) {
+      const box = document.getElementById("detailServiceIntervalBox");
+      const statusTxt = document.getElementById("detailServiceStatusText");
+      const datesTxt = document.getElementById("detailServiceDatesText");
+      if (!box || !hydrant) return;
+
+      const myKommuna = getLoggedInTeamKommuna();
+      // Vís einans tænastuinterval fyri brandpostar í tí kommununi, sum brúkarin er innritaður í
+      if (!myKommuna || hydrant.kommuna !== myKommuna) {
+        box.classList.add("hidden");
+        return;
+      }
+
+      box.classList.remove("hidden");
+      const svc = evaluateHydrantServiceStatus(hydrant);
+
+      if (svc.status === "OVERDUE") {
+        box.className = "p-2.5 rounded-xl bg-red-950/35 border border-red-500/60 flex items-center justify-between gap-2 text-xs";
+        if (statusTxt) {
+          statusTxt.className = "font-black text-xs text-red-300 truncate mt-0.5";
+          statusTxt.textContent = "⚠️ Árligt eftirlit krevst (yvir 1 ár)";
+        }
+      } else if (svc.status === "DUE_SOON") {
+        box.className = "p-2.5 rounded-xl bg-amber-950/35 border border-amber-400/60 flex items-center justify-between gap-2 text-xs";
+        if (statusTxt) {
+          statusTxt.className = "font-black text-xs text-amber-300 truncate mt-0.5";
+          statusTxt.textContent = `⏳ Eftirlit innan ${svc.daysRemaining} dagar`;
+        }
+      } else {
+        box.className = "p-2.5 rounded-xl bg-slate-950/90 border border-emerald-700/50 flex items-center justify-between gap-2 text-xs";
+        if (statusTxt) {
+          statusTxt.className = "font-extrabold text-xs text-emerald-300 truncate mt-0.5";
+          statusTxt.textContent = `✓ Eftirlit í lagi (${svc.daysRemaining} dagar eftir)`;
+        }
+      }
+
+      if (datesTxt) {
+        datesTxt.textContent = `Seinast: ${svc.lastDateStr} · Næst: ${svc.nextDueStr}`;
+      }
+    }
+
+    function markHydrantInspectedNow(hydrantId) {
+      if (!hydrantId) return;
+      const h = state.hydrants.find(x => x.id === hydrantId);
+      if (!h) return;
+
+      const myKommuna = getLoggedInTeamKommuna();
+      if (!myKommuna || h.kommuna !== myKommuna) {
+        showToast("Tú kanst bert skráseta eftirlit í tínari egnu kommunu");
+        return;
+      }
+
+      const nowMs = Date.now();
+      const byLabel = getTeamDisplayName(state.activeTeamUser) || "Brandhold";
+      const rec = {
+        hydrantId: h.id,
+        kommuna: h.kommuna,
+        lastInspectedMs: nowMs,
+        inspectedBy: byLabel
+      };
+
+      state.hydrantInspections[h.id] = rec;
+      localStorage.setItem(STORAGE_KEYS.INSPECTIONS, JSON.stringify(state.hydrantInspections));
+      cloudSaveHydrantInspection(h.id, rec);
+
+      refreshServiceIntervalUi();
+      if (!document.getElementById("serviceIntervalModal").classList.contains("hidden")) {
+        renderServiceIntervalModalList();
+      }
+      showToast(`Árligt eftirlit skrásett fyri Nr. ${h.nr}`);
+    }
+
+    function openServiceIntervalModal() {
+      const myKommuna = getLoggedInTeamKommuna();
+      if (!myKommuna) {
+        showToast("Innrita á eitt brandhold fyri at síggja árligt eftirlit");
+        return;
+      }
+      document.getElementById("serviceModalKommunaSubtitle").textContent = `${myKommuna} · Einans brandpostar í tínari kommunu`;
+      renderServiceIntervalModalList();
+      document.getElementById("serviceIntervalModal").classList.remove("hidden");
+    }
+
+    function renderServiceIntervalModalList() {
+      const listEl = document.getElementById("serviceIntervalList");
+      const tagEl = document.getElementById("serviceModalSummaryTag");
+      if (!listEl) return;
+
+      const { allKommunaHydrants, dueHydrants } = getDueHydrantsForLoggedInKommuna();
+      if (tagEl) {
+        tagEl.textContent = `${dueHydrants.length} skulu kannast`;
+      }
+
+      if (allKommunaHydrants.length === 0) {
+        listEl.innerHTML = `<div class="text-center text-xs text-slate-400 py-6">Ongir brandpostar eru skrásettir í tínari kommunu.</div>`;
+        return;
+      }
+
+      const orderMap = { OVERDUE: 0, DUE_SOON: 1, OK: 2 };
+      const sorted = [...allKommunaHydrants].sort((a, b) => {
+        const oa = orderMap[a.service.status] ?? 2;
+        const ob = orderMap[b.service.status] ?? 2;
+        if (oa !== ob) return oa - ob;
+        return (parseInt(a.hydrant.nr, 10) || 9999) - (parseInt(b.hydrant.nr, 10) || 9999);
+      });
+
+      listEl.innerHTML = sorted.map(({ hydrant: h, service: svc }) => {
+        const badge = svc.status === "OVERDUE"
+          ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40">⚠️ Krevur eftirlit</span>`
+          : (svc.status === "DUE_SOON"
+            ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">⏳ Innan ${svc.daysRemaining} d.</span>`
+            : `<span class="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Í lagi (${svc.daysRemaining} d.)</span>`);
+
+        return `
+          <div class="p-3 rounded-xl bg-slate-900 border ${svc.isDueOrOverdue ? "border-amber-500/50" : "border-slate-800"} flex items-center justify-between gap-2.5">
+            <div onclick="closeModal('serviceIntervalModal'); showHydrantDetails('${h.id}');" class="min-w-0 cursor-pointer flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${badge}
+                <span class="font-mono-tabular text-[11px] font-bold text-slate-400">Nr. ${escapeHtml(h.nr)}</span>
+              </div>
+              <div class="font-extrabold text-xs text-white truncate mt-1">${escapeHtml(h.name)}</div>
+              <div class="font-mono-tabular text-[10px] text-slate-400 mt-0.5">
+                Seinast: ${escapeHtml(svc.lastDateStr)} · Næst: ${escapeHtml(svc.nextDueStr)}
+              </div>
+            </div>
+
+            <button type="button" onclick="markHydrantInspectedNow('${h.id}')"
+              class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-black text-[11px] shrink-0 shadow">
+              ✓ Eftirlit framt
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function syncTeamUserUi() {
+      const hdrBtn = document.getElementById("headerTeamUserBtn");
+      const hdrLbl = document.getElementById("headerTeamUserLabel");
+      const drwBadge = document.getElementById("drawerActiveTeamBadge");
+      const drwCount = document.getElementById("drawerTeamUsersCountBadge");
+
+      if (drwCount) {
+        drwCount.textContent = String((state.teamUsers || []).length);
+      }
+
+      const activeLabel = getTeamDisplayName(state.activeTeamUser);
+      if (state.activeTeamUser && activeLabel) {
+        if (hdrLbl) hdrLbl.textContent = activeLabel;
+        if (hdrBtn) {
+          hdrBtn.className = "h-9 px-2 rounded-xl bg-emerald-950/90 hover:bg-emerald-900 active:scale-95 transition flex items-center gap-1 border border-emerald-500/70 text-[10px] font-extrabold text-emerald-200 max-w-[125px]";
+        }
+        if (drwBadge) {
+          drwBadge.textContent = activeLabel;
+          drwBadge.className = "font-mono-tabular text-[11px] bg-emerald-500/25 text-emerald-200 border border-emerald-400/50 px-2 py-0.5 rounded font-extrabold truncate max-w-[135px]";
+        }
+      } else {
+        if (hdrLbl) hdrLbl.textContent = "Innrita";
+        if (hdrBtn) {
+          hdrBtn.className = "h-9 px-2 rounded-xl bg-[#1e293b] hover:bg-slate-700 active:scale-95 transition flex items-center gap-1 border border-slate-600/80 text-[10px] font-extrabold text-slate-300 max-w-[105px]";
+        }
+        if (drwBadge) {
+          drwBadge.textContent = "Ikki innritað";
+          drwBadge.className = "font-mono-tabular text-[11px] bg-slate-800 text-slate-400 border border-slate-700 px-2 py-0.5 rounded font-bold truncate max-w-[115px]";
+        }
+      }
+
+      refreshServiceIntervalUi();
+    }
+
+    function openTeamUsersAdminPage() {
+      requirePin(() => {
+        resetTeamUserForm();
+        renderTeamUsersAdminList();
+        document.getElementById("teamUsersAdminPage").classList.remove("hidden");
+      });
+    }
+
+    function closeTeamUsersAdminPage() {
+      document.getElementById("teamUsersAdminPage").classList.add("hidden");
+      if (map) {
+        setTimeout(() => map.invalidateSize(), 80);
+      }
+    }
+
+    function renderTeamUsersAdminList() {
+      const listEl = document.getElementById("teamUsersAdminList");
+      const totalBadge = document.getElementById("teamUsersListTotalBadge");
+      const users = state.teamUsers || [];
+
+      if (totalBadge) {
+        totalBadge.textContent = `${users.length} brandhold`;
+      }
+      syncTeamUserUi();
+
+      if (!listEl) return;
+
+      if (users.length === 0) {
+        listEl.innerHTML = `
+          <div class="p-6 rounded-2xl bg-[#0f172a] border border-slate-800 text-center text-xs text-slate-400">
+            Ongi brandhold eru stovnað enn. Brúka teigin omanfyri fyri at stovna fyrsta høvuðsbrúkaran.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = users.map(u => {
+        const isCurrent = state.activeTeamUser && state.activeTeamUser.id === u.id;
+        const displayMapName = getTeamDisplayName(u);
+        const uKommuna = u.kommuna || "Sørvágs Kommuna";
+        return `
+          <div class="p-3.5 rounded-2xl bg-[#0f172a] border ${isCurrent ? "border-emerald-500/80" : "border-slate-800"} shadow flex items-center justify-between gap-2.5">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-black text-sm text-emerald-300 truncate">🚒 ${escapeHtml(displayMapName)}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-950/90 text-sky-300 border border-sky-700/60">${escapeHtml(uKommuna)}</span>
+                ${isCurrent ? `<span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">Virkið á hesi eind</span>` : ""}
+              </div>
+              <div class="font-mono-tabular text-[11px] text-slate-400 mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                <span>Brúkari: <strong class="text-white">${escapeHtml(u.username)}</strong></span>
+                <span>Loyniorð: <strong class="text-amber-300">${escapeHtml(u.password)}</strong></span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="activateTeamUserDirectly('${u.id}')" title="Nýt sum høvuðsbrúkari á hesi eind"
+                class="px-2.5 py-2 rounded-xl bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-700/80 text-emerald-200 font-bold text-xs">
+                Innrita
+              </button>
+              <button type="button" onclick="startEditTeamUser('${u.id}')"
+                class="px-2.5 py-2 rounded-xl bg-sky-950/90 hover:bg-sky-900 border border-sky-700/80 text-sky-200 font-bold text-xs">
+                Broyt
+              </button>
+              <button type="button" onclick="deleteTeamUser('${u.id}')"
+                class="px-2.5 py-2 rounded-xl bg-red-950/80 hover:bg-red-900 border border-red-800/80 text-red-300 font-bold text-xs">
+                Strika
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function resetTeamUserForm() {
+      document.getElementById("editTeamUserId").value = "";
+      document.getElementById("teamMapNameInput").value = "";
+      const kSel = document.getElementById("teamKommunaInput");
+      if (kSel && state.selectedKommuna !== "ALL") {
+        kSel.value = state.selectedKommuna;
+      }
+      document.getElementById("teamUsernameInput").value = "";
+      document.getElementById("teamPasswordInput").value = "";
+      document.getElementById("teamUserFormTitle").innerHTML = `<span>➕</span><span>Stovna nýtt brandhold</span>`;
+      document.getElementById("btnSubmitTeamUserForm").textContent = "✓ Goym brandhold";
+      document.getElementById("btnCancelEditTeamUser").classList.add("hidden");
+    }
+
+    function startEditTeamUser(id) {
+      const u = (state.teamUsers || []).find(x => x.id === id);
+      if (!u) return;
+      document.getElementById("editTeamUserId").value = u.id;
+      document.getElementById("teamMapNameInput").value = getTeamDisplayName(u);
+      const kSel = document.getElementById("teamKommunaInput");
+      if (kSel && u.kommuna) {
+        kSel.value = u.kommuna;
+      }
+      document.getElementById("teamUsernameInput").value = u.username;
+      document.getElementById("teamPasswordInput").value = u.password;
+      document.getElementById("teamUserFormTitle").innerHTML = `<span>✏️</span><span>Broyt brandhold: ${escapeHtml(getTeamDisplayName(u))}</span>`;
+      document.getElementById("btnSubmitTeamUserForm").textContent = "✓ Goym broytingar";
+      document.getElementById("btnCancelEditTeamUser").classList.remove("hidden");
+      document.getElementById("teamMapNameInput").focus();
+    }
+
+    function saveTeamUserForm(e) {
+      if (e) e.preventDefault();
+      const editId = document.getElementById("editTeamUserId").value.trim();
+      const mapName = document.getElementById("teamMapNameInput").value.trim();
+      const kommuna = document.getElementById("teamKommunaInput").value || "Sørvágs Kommuna";
+      const username = document.getElementById("teamUsernameInput").value.trim();
+      const password = document.getElementById("teamPasswordInput").value.trim();
+
+      if (!mapName || !username || !password) {
+        showToast("Skriva navn á brandholdi, brúkaranavn og loyniorð");
+        return;
+      }
+
+      const duplicate = (state.teamUsers || []).find(
+        u => u.username.toLowerCase() === username.toLowerCase() && u.id !== editId
+      );
+      if (duplicate) {
+        showToast("Hetta brúkaranavnið finst longu");
+        return;
+      }
+
+      if (editId) {
+        const idx = state.teamUsers.findIndex(u => u.id === editId);
+        if (idx !== -1) {
+          const updated = {
+            ...state.teamUsers[idx],
+            mapName,
+            kommuna,
+            username,
+            password,
+            updatedAtMs: Date.now()
+          };
+          state.teamUsers[idx] = updated;
+          cloudSaveTeamUser(updated);
+
+          if (state.activeTeamUser && state.activeTeamUser.id === editId) {
+            state.activeTeamUser = { id: updated.id, mapName: updated.mapName, kommuna: updated.kommuna, username: updated.username };
+            localStorage.setItem(STORAGE_KEYS.ACTIVE_TEAM, JSON.stringify(state.activeTeamUser));
+            cloudPublishPeerPresence(true);
+          }
+          showToast(`Brandhold dagført: ${mapName}`);
+        }
+      } else {
+        const newUser = {
+          id: "TEAM-" + Date.now() + "-" + Math.random().toString(36).substring(2, 5).toUpperCase(),
+          mapName,
+          kommuna,
+          username,
+          password,
+          createdAtMs: Date.now()
+        };
+        state.teamUsers.push(newUser);
+        cloudSaveTeamUser(newUser);
+        showToast(`Brandhold stovnað: ${mapName}`);
+      }
+
+      localStorage.setItem(STORAGE_KEYS.TEAM_USERS, JSON.stringify(state.teamUsers));
+      resetTeamUserForm();
+      renderTeamUsersAdminList();
+    }
+
+    function deleteTeamUser(id) {
+      const u = (state.teamUsers || []).find(x => x.id === id);
+      if (!u) return;
+      const displayName = getTeamDisplayName(u);
+      if (!confirm(`Vilt tú strika brandholdið "${displayName}"?`)) return;
+
+      state.teamUsers = state.teamUsers.filter(x => x.id !== id);
+      localStorage.setItem(STORAGE_KEYS.TEAM_USERS, JSON.stringify(state.teamUsers));
+      cloudDeleteTeamUser(id);
+
+      if (state.activeTeamUser && state.activeTeamUser.id === id) {
+        logoutTeamUser(true);
+      }
+
+      if (document.getElementById("editTeamUserId").value === id) {
+        resetTeamUserForm();
+      }
+      renderTeamUsersAdminList();
+      showToast(`Brandhold strikað: ${displayName}`);
+    }
+
+    function applyLoggedInTeamKommuna(kommunaName) {
+      if (!kommunaName || kommunaName === "ALL") return;
+      const sel = document.getElementById("kommunaSelect");
+      if (sel) sel.value = kommunaName;
+      handleKommunaChange(kommunaName);
+    }
+
+    function activateTeamUserDirectly(id) {
+      const u = (state.teamUsers || []).find(x => x.id === id);
+      if (!u) return;
+      const oldPeerId = state.peerId;
+      const displayName = getTeamDisplayName(u);
+      const uKommuna = u.kommuna || "Sørvágs Kommuna";
+      state.activeTeamUser = { id: u.id, mapName: displayName, kommuna: uKommuna, username: u.username };
+      localStorage.setItem(STORAGE_KEYS.ACTIVE_TEAM, JSON.stringify(state.activeTeamUser));
+      const newPeerId = getOrCreatePeerId();
+      if (oldPeerId && oldPeerId !== newPeerId) {
+        cloudDeletePeerPresence(oldPeerId);
+      }
+      applyLoggedInTeamKommuna(uKommuna);
+      syncTeamUserUi();
+      renderTeamUsersAdminList();
+      cloudPublishPeerPresence(true);
+      showToast(`Innritað sum: ${displayName} (${uKommuna})`);
+    }
+
+    function openTeamLoginModal() {
+      const err = document.getElementById("teamLoginError");
+      if (err) err.classList.add("hidden");
+
+      const activeBox = document.getElementById("activeTeamSessionBox");
+      const activeName = document.getElementById("activeTeamSessionName");
+      const loginForm = document.getElementById("teamLoginForm");
+
+      const activeLabel = getTeamDisplayName(state.activeTeamUser);
+      if (state.activeTeamUser && activeLabel) {
+        if (activeBox) activeBox.classList.remove("hidden");
+        const kSuffix = state.activeTeamUser.kommuna ? ` · ${state.activeTeamUser.kommuna}` : "";
+        if (activeName) activeName.textContent = activeLabel + kSuffix;
+        if (loginForm) loginForm.classList.add("hidden");
+      } else {
+        if (activeBox) activeBox.classList.add("hidden");
+        if (loginForm) loginForm.classList.remove("hidden");
+        const uInp = document.getElementById("loginTeamUsername");
+        const pInp = document.getElementById("loginTeamPassword");
+        if (uInp) uInp.value = "";
+        if (pInp) pInp.value = "";
+      }
+
+      document.getElementById("teamLoginModal").classList.remove("hidden");
+    }
+
+    function submitTeamLogin(e) {
+      if (e) e.preventDefault();
+      const uVal = document.getElementById("loginTeamUsername").value.trim();
+      const pVal = document.getElementById("loginTeamPassword").value.trim();
+      const err = document.getElementById("teamLoginError");
+
+      const match = (state.teamUsers || []).find(
+        u => u.username.toLowerCase() === uVal.toLowerCase() && u.password === pVal
+      );
+
+      if (!match) {
+        if (err) err.classList.remove("hidden");
+        return;
+      }
+
+      const oldPeerId = state.peerId;
+      const displayName = getTeamDisplayName(match);
+      const uKommuna = match.kommuna || "Sørvágs Kommuna";
+      state.activeTeamUser = { id: match.id, mapName: displayName, kommuna: uKommuna, username: match.username };
+      localStorage.setItem(STORAGE_KEYS.ACTIVE_TEAM, JSON.stringify(state.activeTeamUser));
+      const newPeerId = getOrCreatePeerId();
+      if (oldPeerId && oldPeerId !== newPeerId) {
+        cloudDeletePeerPresence(oldPeerId);
+      }
+
+      applyLoggedInTeamKommuna(uKommuna);
+      syncTeamUserUi();
+      closeModal("teamLoginModal");
+      cloudPublishPeerPresence(true);
+      showToast(`Innritað sum: ${displayName} (${uKommuna})`);
+    }
+
+    function logoutTeamUser(silent) {
+      const oldPeerId = state.peerId;
+      state.activeTeamUser = null;
+      localStorage.removeItem(STORAGE_KEYS.ACTIVE_TEAM);
+      if (oldPeerId) {
+        cloudDeletePeerPresence(oldPeerId);
+      }
+      syncTeamUserUi();
+      closeModal("teamLoginModal");
+      cloudPublishPeerPresence(true);
+      if (!silent) showToast("Útritað frá brandholdi");
+    }
+
     // =========================================================================
     // 15. FIREBASE FIRESTORE REAL-TIME LIVE-SYNC (BRANDPOSTAR, GØTUR & STATUS)
     // =========================================================================
@@ -4308,6 +5275,7 @@
               remoteHydrants.sort((a, b) => (parseInt(a.nr, 10) || 9999) - (parseInt(b.nr, 10) || 9999));
               state.hydrants = remoteHydrants;
               localStorage.setItem(STORAGE_KEYS.HYDRANTS, JSON.stringify(state.hydrants));
+              refreshServiceIntervalUi();
               recomputeAndRender(false);
             }
             setCloudSyncUiState(true, "Live-samstilling virkin · brandpostar-fo-65ca7");
@@ -4396,6 +5364,55 @@
             renderPeerMarkers();
           },
           (err) => console.warn("Peers snapshot error:", err)
+        );
+
+        fbDb.collection("team_users").onSnapshot(
+          (querySnap) => {
+            const remoteUsers = [];
+            querySnap.forEach(doc => {
+              const d = doc.data();
+              if (d && d.username) {
+                remoteUsers.push({ ...d, id: doc.id });
+              }
+            });
+            remoteUsers.sort((a, b) => getTeamDisplayName(a).localeCompare(getTeamDisplayName(b), "fo"));
+            state.teamUsers = remoteUsers;
+            localStorage.setItem(STORAGE_KEYS.TEAM_USERS, JSON.stringify(state.teamUsers));
+            if (state.activeTeamUser && state.activeTeamUser.id) {
+              const refreshed = remoteUsers.find(u => u.id === state.activeTeamUser.id);
+              if (refreshed) {
+                state.activeTeamUser = {
+                  id: refreshed.id,
+                  mapName: getTeamDisplayName(refreshed),
+                  kommuna: refreshed.kommuna || state.activeTeamUser.kommuna || "Sørvágs Kommuna",
+                  username: refreshed.username
+                };
+                localStorage.setItem(STORAGE_KEYS.ACTIVE_TEAM, JSON.stringify(state.activeTeamUser));
+                cloudPublishPeerPresence(false);
+              }
+            }
+            syncTeamUserUi();
+            if (!document.getElementById("teamUsersAdminPage").classList.contains("hidden")) {
+              renderTeamUsersAdminList();
+            }
+          },
+          (err) => console.warn("Team users snapshot error:", err)
+        );
+
+        fbDb.collection("hydrant_inspections").onSnapshot(
+          (querySnap) => {
+            const remoteInspections = {};
+            querySnap.forEach(doc => {
+              remoteInspections[doc.id] = doc.data();
+            });
+            state.hydrantInspections = remoteInspections;
+            localStorage.setItem(STORAGE_KEYS.INSPECTIONS, JSON.stringify(state.hydrantInspections));
+            refreshServiceIntervalUi();
+            if (!document.getElementById("serviceIntervalModal").classList.contains("hidden")) {
+              renderServiceIntervalModalList();
+            }
+          },
+          (err) => console.warn("Inspections snapshot error:", err)
         );
 
         startPeerPresenceHeartbeat();
@@ -4487,6 +5504,40 @@
       } catch (e) {
         console.warn("Cloud save report failed:", e);
       }
+    }
+
+    async function cloudSaveHydrantInspection(hydrantId, recObj) {
+      if (!fbDb) return;
+      try {
+        await fbDb.collection("hydrant_inspections").doc(String(hydrantId)).set(recObj);
+      } catch (e) {
+        console.warn("Cloud save inspection failed:", e);
+      }
+    }
+
+    async function cloudSaveTeamUser(userObj) {
+      if (!fbDb) return;
+      try {
+        await fbDb.collection("team_users").doc(String(userObj.id)).set(userObj);
+      } catch (e) {
+        console.warn("Cloud save team user failed:", e);
+      }
+    }
+
+    async function cloudDeleteTeamUser(id) {
+      if (!fbDb) return;
+      try {
+        await fbDb.collection("team_users").doc(String(id)).delete();
+      } catch (e) {
+        console.warn("Cloud delete team user failed:", e);
+      }
+    }
+
+    async function cloudDeletePeerPresence(peerId) {
+      if (!fbDb || !peerId) return;
+      try {
+        await fbDb.collection("active_peers").doc(String(peerId)).delete();
+      } catch (e) {}
     }
 
     async function cloudSyncAllHydrantsBatch(hydrantList) {
