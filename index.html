@@ -2119,6 +2119,7 @@
     function initApp() {
       injectDynamicPwaManifest();
       loadStoredData();
+      initIndexedDbPhotoCache();
       populateKommunaSelect();
       syncUiLabels();
       syncNearestToggleButton();
@@ -2187,6 +2188,16 @@
         state.hydrantPhotos = {};
       }
 
+      // Flyt møguligar eldri myndir úr statusReports yvir í hydrantPhotos í minninum og tøm tær úr localStorage
+      Object.entries(state.statusReports || {}).forEach(([hId, rep]) => {
+        if (rep && rep.photo) {
+          if (!state.hydrantPhotos[hId] || !state.hydrantPhotos[hId].photo) {
+            state.hydrantPhotos[hId] = { photo: rep.photo, updatedAt: rep.updatedAt || "" };
+          }
+          delete rep.photo;
+        }
+      });
+
       try {
         const rawNt = localStorage.getItem(STORAGE_KEYS.NOTES);
         state.hydrantNotes = rawNt ? JSON.parse(rawNt) : {};
@@ -2224,7 +2235,119 @@
       return rep.status === "OUT_OF_SERVICE" || rep.status === "LOW_PRIORITY";
     }
 
-        function getHydrantPhotoData(hydrantId) {
+    
+    // =========================================================================
+    // 6B. INDEXEDDB MYNDAGOYMSLA (SLEPPUR UNDAN 5 MB LOCALSTORAGE-MARKINUM)
+    // =========================================================================
+    const IDB_PHOTO_DB_NAME = "slokk_brandpostar_media_v1";
+    const IDB_PHOTO_STORE_NAME = "hydrant_photos";
+
+    function openPhotoIdb() {
+      return new Promise((resolve) => {
+        if (typeof window.indexedDB === "undefined") {
+          resolve(null);
+          return;
+        }
+        try {
+          const req = indexedDB.open(IDB_PHOTO_DB_NAME, 1);
+          req.onupgradeneeded = (ev) => {
+            const db = ev.target.result;
+            if (!db.objectStoreNames.contains(IDB_PHOTO_STORE_NAME)) {
+              db.createObjectStore(IDB_PHOTO_STORE_NAME, { keyPath: "id" });
+            }
+          };
+          req.onsuccess = (ev) => resolve(ev.target.result);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function idbSavePhotoRecord(hydrantId, photoObjOrNull) {
+      const db = await openPhotoIdb();
+      if (!db) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_PHOTO_STORE_NAME, "readwrite");
+          const store = tx.objectStore(IDB_PHOTO_STORE_NAME);
+          if (!photoObjOrNull) {
+            store.delete(String(hydrantId));
+          } else {
+            store.put({ id: String(hydrantId), ...photoObjOrNull });
+          }
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (e) {
+          resolve(false);
+        }
+      });
+    }
+
+    async function idbLoadAllPhotosMap() {
+      const db = await openPhotoIdb();
+      if (!db) return {};
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_PHOTO_STORE_NAME, "readonly");
+          const store = tx.objectStore(IDB_PHOTO_STORE_NAME);
+          const req = store.getAll();
+          req.onsuccess = () => {
+            const out = {};
+            (req.result || []).forEach(row => {
+              if (row && row.id && row.photo) {
+                out[row.id] = { photo: row.photo, updatedAt: row.updatedAt || "" };
+              }
+            });
+            resolve(out);
+          };
+          req.onerror = () => resolve({});
+        } catch (e) {
+          resolve({});
+        }
+      });
+    }
+
+    function persistReportsWithoutHeavyPhotos() {
+      const slimReports = {};
+      Object.entries(state.statusReports || {}).forEach(([hId, rep]) => {
+        if (!rep) return;
+        const { photo, ...rest } = rep;
+        slimReports[hId] = rest;
+      });
+      try {
+        localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(slimReports));
+      } catch (e) {}
+    }
+
+    async function initIndexedDbPhotoCache() {
+      // 1. Flyt møguligar eldri myndir úr localStorage yvir í IndexedDB, so ongar verandi myndir hvørva
+      const legacyPhotos = { ...(state.hydrantPhotos || {}) };
+      const legacyEntries = Object.entries(legacyPhotos);
+      if (legacyEntries.length > 0) {
+        for (const [hId, phObj] of legacyEntries) {
+          if (phObj && phObj.photo) {
+            await idbSavePhotoRecord(hId, phObj);
+          }
+        }
+      }
+      // 2. Frígev pláss í localStorage við at fjarða tungu base64-myndirnar haðani (tær liggja nú trygt í IndexedDB + Firebase)
+      try {
+        localStorage.removeItem(STORAGE_KEYS.PHOTOS);
+      } catch (e) {}
+      persistReportsWithoutHeavyPhotos();
+
+      // 3. Innles allar goymdar myndir úr IndexedDB í minnið (offline-stuðul)
+      const cachedMap = await idbLoadAllPhotosMap();
+      if (cachedMap && Object.keys(cachedMap).length > 0) {
+        state.hydrantPhotos = { ...cachedMap, ...state.hydrantPhotos };
+        if (state.selectedHydrantId && !document.getElementById("selectedDetailCard").classList.contains("hidden")) {
+          showHydrantDetails(state.selectedHydrantId);
+        }
+      }
+    }
+
+    function getHydrantPhotoData(hydrantId) {
       if (state.hydrantPhotos && state.hydrantPhotos[hydrantId] && state.hydrantPhotos[hydrantId].photo) {
         return state.hydrantPhotos[hydrantId];
       }
@@ -3352,24 +3475,30 @@
       reader.onload = (e) => {
         const img = new Image();
         img.onload = () => {
-          const maxDim = 900;
-          let w = img.width;
-          let h = img.height;
-          if (w > maxDim || h > maxDim) {
-            if (w > h) {
-              h = Math.round((h * maxDim) / w);
-              w = maxDim;
-            } else {
-              w = Math.round((w * maxDim) / h);
-              h = maxDim;
+          const renderScaledJpeg = (limitPx, quality) => {
+            let w = img.width;
+            let h = img.height;
+            if (w > limitPx || h > limitPx) {
+              if (w > h) {
+                h = Math.round((h * limitPx) / w);
+                w = limitPx;
+              } else {
+                w = Math.round((w * limitPx) / h);
+                h = limitPx;
+              }
             }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            return canvas.toDataURL("image/jpeg", quality);
+          };
+
+          let compressedDataUrl = renderScaledJpeg(720, 0.60);
+          if (compressedDataUrl.length > 350000) {
+            compressedDataUrl = renderScaledJpeg(560, 0.50);
           }
-          const canvas = document.createElement("canvas");
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, w, h);
-          const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.72);
 
           state.pendingReportPhoto = compressedDataUrl;
           document.getElementById("reportPhotoPreviewImg").src = compressedDataUrl;
@@ -3407,7 +3536,6 @@
         state.statusReports[id] = {
           status: statusVal,
           note: noteVal,
-          photo: state.pendingReportPhoto || "",
           updatedAt: stamp
         };
       } else {
@@ -3432,17 +3560,22 @@
         delete state.hydrantPhotos[id];
       }
 
+      // Goym myndina í IndexedDB (stórt goymslupláss uttan 5 MB mark) + Firebase Firestore
+      idbSavePhotoRecord(id, state.hydrantPhotos[id] || null);
       try {
-        localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(state.statusReports));
-        localStorage.setItem(STORAGE_KEYS.PHOTOS, JSON.stringify(state.hydrantPhotos));
+        localStorage.removeItem(STORAGE_KEYS.PHOTOS);
+      } catch (e) {}
+
+      try {
+        persistReportsWithoutHeavyPhotos();
         localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(state.hydrantNotes));
-        cloudSaveStatusReport(id, state.statusReports[id] || null);
-        cloudSaveHydrantPhoto(id, state.hydrantPhotos[id] || null);
-        cloudSaveHydrantNote(id, state.hydrantNotes[id] || null);
       } catch (e) {
-        showToast("Myndin var ov stór til goymslu – royn uttan mynd");
-        return;
+        console.warn("LocalStorage warning:", e);
       }
+
+      cloudSaveStatusReport(id, state.statusReports[id] || null);
+      cloudSaveHydrantPhoto(id, state.hydrantPhotos[id] || null);
+      cloudSaveHydrantNote(id, state.hydrantNotes[id] || null);
 
       closeModal("statusReportModal");
       recomputeAndRender(false);
@@ -5312,10 +5445,17 @@
           (querySnap) => {
             const remoteReports = {};
             querySnap.forEach(doc => {
-              remoteReports[doc.id] = doc.data();
+              const data = doc.data() || {};
+              if (data.photo && (!state.hydrantPhotos[doc.id] || !state.hydrantPhotos[doc.id].photo)) {
+                const migratedPhoto = { photo: data.photo, updatedAt: data.updatedAt || "" };
+                state.hydrantPhotos[doc.id] = migratedPhoto;
+                idbSavePhotoRecord(doc.id, migratedPhoto);
+              }
+              const { photo, ...slim } = data;
+              remoteReports[doc.id] = slim;
             });
             state.statusReports = remoteReports;
-            localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(state.statusReports));
+            persistReportsWithoutHeavyPhotos();
             recomputeAndRender(false);
             if (state.selectedHydrantId && !document.getElementById("selectedDetailCard").classList.contains("hidden")) {
               showHydrantDetails(state.selectedHydrantId);
@@ -5327,11 +5467,22 @@
         fbDb.collection("hydrant_photos").onSnapshot(
           (querySnap) => {
             const remotePhotos = {};
+            const remoteIds = new Set();
             querySnap.forEach(doc => {
-              remotePhotos[doc.id] = doc.data();
+              const d = doc.data();
+              if (d && d.photo) {
+                remotePhotos[doc.id] = d;
+                remoteIds.add(doc.id);
+                idbSavePhotoRecord(doc.id, d);
+              }
+            });
+            // Varðveit eisini møguligar eldri myndir, sum bert lógu í status_reports
+            Object.entries(state.hydrantPhotos || {}).forEach(([existingId, existingObj]) => {
+              if (!remoteIds.has(existingId) && existingObj && existingObj.photo) {
+                remotePhotos[existingId] = existingObj;
+              }
             });
             state.hydrantPhotos = remotePhotos;
-            localStorage.setItem(STORAGE_KEYS.PHOTOS, JSON.stringify(state.hydrantPhotos));
             if (state.selectedHydrantId && !document.getElementById("selectedDetailCard").classList.contains("hidden")) {
               showHydrantDetails(state.selectedHydrantId);
             }
